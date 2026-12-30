@@ -290,9 +290,19 @@ import {
 } from './utils/settingsStore';
 import {
   applyThemeToDocument,
+  getActiveThemeAccentHex,
   loadCustomThemes,
   saveCustomThemes,
 } from './utils/themeSystem';
+import { JobsCenterPopover } from './components/JobsCenterPopover';
+import {
+  BackgroundJob,
+  completeBackgroundJob,
+  createBackgroundJob,
+  formatEditorLaunchToast,
+  pushHoverNotification,
+  updateBackgroundJob,
+} from './utils/backgroundJobs';
 import { applyFontSettingsToDocument } from './utils/fontSystem';
 import { loadAndRegisterAllUploadedFonts } from './utils/fontStorage';
 import {
@@ -904,6 +914,7 @@ export default function App() {
     runId: number;
     abortController: AbortController;
   } | null>(null);
+  const extractionJobIdRef = useRef<string | null>(null);
 
   const cancelActiveExtraction = useCallback((targetProjectId?: string) => {
     const current = extractionRunRef.current;
@@ -914,12 +925,20 @@ export default function App() {
       }
       extractionRunRef.current = null;
       setImportProgress(null);
+      if (extractionJobIdRef.current) {
+        completeBackgroundJob(extractionJobIdRef.current, { status: 'cancelled' });
+        extractionJobIdRef.current = null;
+      }
     }
     if (pid) {
       rawThumbQueueRef.current.cancelProject(pid);
     } else {
       rawThumbQueueRef.current.cancelAll();
       setImportProgress(null);
+      if (extractionJobIdRef.current) {
+        completeBackgroundJob(extractionJobIdRef.current, { status: 'cancelled' });
+        extractionJobIdRef.current = null;
+      }
     }
   }, []);
 
@@ -1732,7 +1751,7 @@ export default function App() {
         id: newId,
         name: newName,
         description: values?.description || '',
-        color: values?.color || '#A3E635',
+        color: values?.color || getActiveThemeAccentHex(studioSettings.themeId, customThemes),
         icon: values?.icon || 'camera',
         saveDir: values?.saveDir || '',
         isDirty: false,
@@ -1826,6 +1845,8 @@ export default function App() {
       syncedProjects,
       notifyStatus,
       studioSettings.defaultProjectsDir,
+      studioSettings.themeId,
+      customThemes,
       defaultProjectsDirFallback,
       cancelActiveExtraction,
       flushSessionNow,
@@ -3914,6 +3935,19 @@ export default function App() {
         activeFilename: assetsToExtract[0].displayFilename,
         projectId: runProjectId,
       });
+      const extractJob = createBackgroundJob({
+        kind: 'preview-extract',
+        title: 'Preview Extraction',
+        subtitle: syncedProjects.find((p) => p.id === runProjectId)?.name,
+        total,
+        done: 0,
+        currentFile: assetsToExtract[0].displayFilename,
+        targetWorkspace: 'catalog',
+        targetProjectId: runProjectId,
+        cancellable: true,
+        onCancel: () => cancelActiveExtraction(runProjectId),
+      });
+      extractionJobIdRef.current = extractJob.id;
 
       let completed = 0;
       let failed = 0;
@@ -3952,6 +3986,17 @@ export default function App() {
         setImportProgress((prev) =>
           !prev || prev.projectId === runProjectId ? null : prev
         );
+        if (extractionJobIdRef.current === extractJob.id) {
+          completeBackgroundJob(extractJob.id, {
+            status: runSignal.aborted ? 'cancelled' : 'completed',
+            done: completed,
+            errorCount: failed,
+            message: runSignal.aborted
+              ? `Stopped at ${completed} / ${total}`
+              : `Extracted ${completed} preview${completed === 1 ? '' : 's'}`,
+          });
+          extractionJobIdRef.current = null;
+        }
       };
 
       runSignal.addEventListener(
@@ -3981,6 +4026,12 @@ export default function App() {
             total,
             activeFilename: latestFilename,
             projectId: runProjectId,
+          });
+          updateBackgroundJob(extractJob.id, {
+            done: completed,
+            total,
+            currentFile: latestFilename,
+            errorCount: failed,
           });
         }
 
@@ -6961,10 +7012,32 @@ export default function App() {
     ) => {
       const editors = normalizeExternalEditors(studioSettings.externalEditors);
       const config = editors[editorId];
+      const launchLabel = formatEditorLaunchToast(
+        config?.name || editorId,
+        targetPhotos.length,
+        'files'
+      );
+      pushHoverNotification({
+        id: `editor_launch_${editorId}`,
+        title: launchLabel,
+        tone: 'info',
+        kind: 'editor-launch',
+        durationMs: 3600,
+      });
       const result = await launchExternalEditor(editorId, config, targetPhotos, {
         ...options,
         sources: projectSources,
       });
+      if (!result.ok) {
+        pushHoverNotification({
+          id: `editor_launch_${editorId}`,
+          title: 'Could not launch editor',
+          message: result.message,
+          tone: 'error',
+          kind: 'editor-launch',
+          durationMs: 5500,
+        });
+      }
       notifyStatus(result.message);
     },
     [studioSettings.externalEditors, projectSources, notifyStatus]
@@ -7515,12 +7588,33 @@ export default function App() {
         .map((s) => resolveSourceDiskPath(s, projectSources))
         .filter((p): p is string => Boolean(p));
       const filesToOpen = photoDiskPaths.length > 0 ? photoDiskPaths : folderDiskPaths;
+      pushHoverNotification({
+        id: `editor_launch_folder_${editor.name}`,
+        title: formatEditorLaunchToast(
+          editor.name,
+          photoDiskPaths.length > 0 ? photoDiskPaths.length : targetSources.length,
+          photoDiskPaths.length > 0 ? 'files' : 'folders'
+        ),
+        tone: 'info',
+        kind: 'editor-launch',
+        durationMs: 3600,
+      });
       const result = await launchExternalEditorByPath(
         editor.name,
         editor.executablePath,
         filesToOpen,
         { cameraRawFilter: editor.cameraRawFilter }
       );
+      if (!result.ok) {
+        pushHoverNotification({
+          id: `editor_launch_folder_${editor.name}`,
+          title: 'Could not launch editor',
+          message: result.message,
+          tone: 'error',
+          kind: 'editor-launch',
+          durationMs: 5500,
+        });
+      }
       notifyStatus(result.message);
     },
     [photos, projectSources, includeSubfolders, notifyStatus]
@@ -8566,9 +8660,17 @@ export default function App() {
             data-drop-active={navDropTarget === 'sheet' ? 'true' : undefined}
             aria-pressed={activeWorkspace === 'contact-sheet'}
             onClick={handleOpenContactSheet}
-            onDragOver={(e) => {
-              if (!hasPhotoDragPayload(e.dataTransfer)) return;
+            onDragEnter={(e) => {
+              if (!hasPhotoDragPayload(e.dataTransfer) && !isInternalDragActive()) return;
               e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = 'copy';
+              if (navDropTarget !== 'sheet') setNavDropTarget('sheet');
+            }}
+            onDragOver={(e) => {
+              if (!hasPhotoDragPayload(e.dataTransfer) && !isInternalDragActive()) return;
+              e.preventDefault();
+              e.stopPropagation();
               e.dataTransfer.dropEffect = 'copy';
               if (navDropTarget !== 'sheet') setNavDropTarget('sheet');
             }}
@@ -8579,10 +8681,13 @@ export default function App() {
               }
             }}
             onDrop={(e) => {
-              if (!hasPhotoDragPayload(e.dataTransfer)) return;
+              if (!hasPhotoDragPayload(e.dataTransfer) && !isInternalDragActive()) return;
               e.preventDefault();
               e.stopPropagation();
-              const ids = decodeDraggedPhotoIds(e.dataTransfer);
+              let ids = decodeDraggedPhotoIds(e.dataTransfer);
+              if (ids.length === 0 && isInternalDragActive()) {
+                ids = targetPhotosForTaggingRef.current.map((p) => p.id);
+              }
               setNavDropTarget(null);
               clearActiveDraggedPhotoIds();
               if (ids.length > 0) handleOpenSelectionInContactSheet(ids);
@@ -8611,9 +8716,17 @@ export default function App() {
             aria-pressed={activeWorkspace === 'export-organize'}
             aria-label="Export & Organize"
             onClick={handleOpenOrganizer}
-            onDragOver={(e) => {
-              if (!hasPhotoDragPayload(e.dataTransfer)) return;
+            onDragEnter={(e) => {
+              if (!hasPhotoDragPayload(e.dataTransfer) && !isInternalDragActive()) return;
               e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = 'copy';
+              if (navDropTarget !== 'export') setNavDropTarget('export');
+            }}
+            onDragOver={(e) => {
+              if (!hasPhotoDragPayload(e.dataTransfer) && !isInternalDragActive()) return;
+              e.preventDefault();
+              e.stopPropagation();
               e.dataTransfer.dropEffect = 'copy';
               if (navDropTarget !== 'export') setNavDropTarget('export');
             }}
@@ -8624,10 +8737,13 @@ export default function App() {
               }
             }}
             onDrop={(e) => {
-              if (!hasPhotoDragPayload(e.dataTransfer)) return;
+              if (!hasPhotoDragPayload(e.dataTransfer) && !isInternalDragActive()) return;
               e.preventDefault();
               e.stopPropagation();
-              const ids = decodeDraggedPhotoIds(e.dataTransfer);
+              let ids = decodeDraggedPhotoIds(e.dataTransfer);
+              if (ids.length === 0 && isInternalDragActive()) {
+                ids = targetPhotosForTaggingRef.current.map((p) => p.id);
+              }
               setNavDropTarget(null);
               clearActiveDraggedPhotoIds();
               if (ids.length > 0) handleOpenSelectionInOrganizer(ids);
@@ -8685,6 +8801,23 @@ export default function App() {
               Build .EXE
             </button>
           )}
+
+          <JobsCenterPopover
+            onNavigateToJob={(job: BackgroundJob) => {
+              if (job.targetProjectId && job.targetProjectId !== activeProjectId) {
+                handleSwitchProject(job.targetProjectId);
+              }
+              if (job.targetWorkspace) {
+                setActiveWorkspace(job.targetWorkspace);
+              }
+            }}
+            onNavigateToWorkspace={(workspace, targetProjId) => {
+              if (targetProjId && targetProjId !== activeProjectId) {
+                handleSwitchProject(targetProjId);
+              }
+              setActiveWorkspace(workspace);
+            }}
+          />
 
           <button
             type="button"
@@ -9451,6 +9584,8 @@ export default function App() {
           <ContactSheetModal
             open
             embedded
+            projectId={activeProjectId}
+            projectName={syncedProjects.find((p) => p.id === activeProjectId)?.name}
             onClose={handleCloseContactSheet}
             photos={photos}
             categories={categories}
@@ -9462,6 +9597,8 @@ export default function App() {
             onOpenContextMenu={handleOpenContextMenuAt}
             scopedPhotoIds={contactSheetScopedPhotoIds}
             onClearScopedPhotoIds={() => setContactSheetScopedPhotoIds(null)}
+            onDropPhotosToScope={(ids) => setContactSheetScopedPhotoIds(Array.from(new Set(ids)))}
+            onSheetsExportedToDisk={(info) => void handleExportOrganizeCompleted(info)}
             cellCrops={contactSheetCrops}
             slideOverrides={slideOverrides}
             onUpdateSlideOverrides={setSlideOverrides}
@@ -9492,6 +9629,8 @@ export default function App() {
         {/* Full-Window Workspace 3: Unified Export & Organize Studio (Ctrl+Shift+M / Ctrl+Shift+R) */}
         {activeWorkspace === 'export-organize' && (
           <ExportOrganizeView
+            projectId={activeProjectId}
+            projectName={syncedProjects.find((p) => p.id === activeProjectId)?.name}
             photos={photos}
             filteredPhotos={filteredPhotos}
             selectedPhotoIds={selectedPhotoIds}
@@ -9502,6 +9641,10 @@ export default function App() {
             initialScope={exportInitialScope}
             initialFolderId={exportInitialFolderId}
             initialScopedPhotoIds={organizerScopedPhotoIds}
+            onClearScopedPhotoIds={() => {
+              setOrganizerScopedPhotoIds(null);
+              setExportInitialScope('all');
+            }}
             lastExportDirHandle={lastExportDirHandle}
             onRememberExportDirHandle={handleRememberExportDirHandle}
             onMovePathsUpdated={handleMovePathsUpdated}
@@ -9667,6 +9810,7 @@ export default function App() {
             : null
         }
         defaultName={`Project ${syncedProjects.length + 1}`}
+        defaultColor={getActiveThemeAccentHex(studioSettings.themeId, customThemes)}
         defaultProjectsDir={(studioSettings.defaultProjectsDir || '').trim() || defaultProjectsDirFallback}
         onClose={() => setProjectModalState((s) => ({ ...s, open: false }))}
         onSubmit={(values) => {

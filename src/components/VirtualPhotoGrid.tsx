@@ -1342,6 +1342,24 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
     }, []);
 
     const nativeDragInFlightRef = useRef(false);
+    const deferredDragClearTimerRef = useRef<number | null>(null);
+
+    const scheduleClearDraggedIds = useCallback((immediate = false) => {
+      if (deferredDragClearTimerRef.current !== null) {
+        window.clearTimeout(deferredDragClearTimerRef.current);
+        deferredDragClearTimerRef.current = null;
+      }
+      if (immediate) {
+        clearActiveDraggedPhotoIds(350);
+        clearInternalDragActive(350);
+        return;
+      }
+      deferredDragClearTimerRef.current = window.setTimeout(() => {
+        deferredDragClearTimerRef.current = null;
+        clearActiveDraggedPhotoIds(350);
+        clearInternalDragActive(350);
+      }, 140);
+    }, []);
 
     useEffect(() => {
       const dispatchHover = (detail: { targetType: string; targetId: string; count: number } | null) => {
@@ -1351,16 +1369,20 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
       const cancelAnyDrag = (ev?: Event) => {
         // When Electron starts a native Windows OLE drag, Chromium fires pointercancel
         // as OS pointer capture takes over — keep activeDraggedPhotoIds intact so
-        // in-app drops onto Folders / People & Tags and import overlay guards still work.
+        // in-app drops onto Folders / People & Tags / nav tabs and import overlay guards still work.
         if (ev?.type === 'pointercancel' && nativeDragInFlightRef.current) {
           return;
         }
+        // Keep activeDraggedPhotoIds alive slightly during blur when Electron OLE drag starts
+        if (ev?.type === 'blur' && nativeDragInFlightRef.current) {
+          return;
+        }
+        const isEscape = ev instanceof KeyboardEvent && ev.key === 'Escape';
         nativeDragInFlightRef.current = false;
         pointerDragRef.current = null;
         setPointerDragPill(null);
         dispatchHover(null);
-        clearActiveDraggedPhotoIds(350);
-        clearInternalDragActive(350);
+        scheduleClearDraggedIds(isEscape);
       };
 
       const onKeyDown = (e: KeyboardEvent) => {
@@ -1373,13 +1395,17 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
       window.addEventListener('blur', cancelAnyDrag);
       window.addEventListener('keydown', onKeyDown, true);
       return () => {
+        if (deferredDragClearTimerRef.current !== null) {
+          window.clearTimeout(deferredDragClearTimerRef.current);
+          deferredDragClearTimerRef.current = null;
+        }
         window.removeEventListener('pointerup', cancelAnyDrag);
         window.removeEventListener('pointercancel', cancelAnyDrag);
         window.removeEventListener('dragend', cancelAnyDrag, true);
         window.removeEventListener('blur', cancelAnyDrag);
         window.removeEventListener('keydown', onKeyDown, true);
       };
-    }, []);
+    }, [scheduleClearDraggedIds]);
 
     const handlePhotoDragStart = useCallback((e: React.DragEvent, photoId: string) => {
       const currentSelected = selectedIdsRef.current;
@@ -1391,6 +1417,10 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
         onSelectPhotoRef.current(photoId, {});
       }
 
+      if (deferredDragClearTimerRef.current !== null) {
+        window.clearTimeout(deferredDragClearTimerRef.current);
+        deferredDragClearTimerRef.current = null;
+      }
       markInternalDragActive(idsToDrag);
       setActiveDraggedPhotoIds(idsToDrag);
       const draggedPhotos = photosRef.current.filter((p) => idsToDrag.includes(p.id));
@@ -1474,8 +1504,8 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
 
     const handlePhotoDragEnd = useCallback(() => {
       nativeDragInFlightRef.current = false;
-      clearActiveDraggedPhotoIds(350);
-    }, []);
+      scheduleClearDraggedIds(false);
+    }, [scheduleClearDraggedIds]);
 
     const handleGridMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;

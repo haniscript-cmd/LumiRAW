@@ -39,6 +39,14 @@ import {
   shouldTriggerRawDeepZoomUpgrade,
 } from '../utils/developerMode';
 import { logInfo, logWarn } from '../utils/debugLogger';
+import {
+  clearActiveDraggedPhotoIds,
+  clearInternalDragActive,
+  encodeDraggedPhotoIds,
+  markInternalDragActive,
+  PHOTO_DRAG_MIME,
+  setActiveDraggedPhotoIds,
+} from '../utils/gridSelectionAndDrag';
 import { ResizeHandle } from './ResizeHandle';
 import { TagAvatar } from './TagAvatar';
 
@@ -1292,8 +1300,25 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
                 <button
                   key={item.id}
                   type="button"
+                  draggable
                   data-testid={`filmstrip-item-${item.id}`}
                   data-selected={isSelected || isActive ? 'true' : 'false'}
+                  onDragStart={(e) => {
+                    const idsToDrag =
+                      selectedIds && selectedIds.has(item.id)
+                        ? Array.from(selectedIds)
+                        : [item.id];
+                    markInternalDragActive(idsToDrag);
+                    setActiveDraggedPhotoIds(idsToDrag);
+                    e.dataTransfer.effectAllowed = 'copyMove';
+                    e.dataTransfer.setData(PHOTO_DRAG_MIME, encodeDraggedPhotoIds(idsToDrag));
+                  }}
+                  onDragEnd={() => {
+                    window.setTimeout(() => {
+                      clearActiveDraggedPhotoIds(350);
+                      clearInternalDragActive(350);
+                    }, 140);
+                  }}
                   onClick={(e) => {
                     if (onSelectPhoto && (e.ctrlKey || e.metaKey || e.shiftKey)) {
                       onSelectPhoto(item.id, {

@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowLeftRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
   FileImage,
+  Folder,
   FolderOpen,
   Grid,
   Loader2,
@@ -72,10 +74,32 @@ import {
   pickSaveFileSafe,
   tryOpenNativeFolderInExe,
 } from '../utils/folderOpener';
-import { isElectronEnvironment, tryStartElectronNativeDrag } from '../utils/nativeBridge';
+import {
+  buildLumiMediaUrl,
+  getLumiNative,
+  isElectronEnvironment,
+  tryStartElectronNativeDrag,
+} from '../utils/nativeBridge';
+import {
+  isDestinationInsideProjectSources,
+  sanitizeSegment,
+} from '../utils/exportOrganizeEngine';
+import type { ExportOrganizeCompletionInfo } from './ExportOrganizeView';
+import { resolveSourceDiskPath } from '../utils/projectSources';
+import {
+  clearActiveDraggedPhotoIds,
+  decodeDraggedPhotoIds,
+  hasPhotoDragPayload,
+  isInternalDragActive,
+} from '../utils/gridSelectionAndDrag';
 import { ContextMenuItem } from './ContextMenu';
 import { CURATED_FALLBACK_FONTS, normalizeSystemFontList } from '../utils/fontSystem';
 import { listUploadedFonts } from '../utils/fontStorage';
+import {
+  getBackgroundJobsSnapshot,
+  subscribeBackgroundJobs,
+} from '../utils/backgroundJobs';
+import { startPersistentContactSheetJob } from '../utils/backgroundJobRunners';
 
 const WATERMARK_STORAGE_KEY = 'lumiraw_contact_sheet_watermark_v1';
 
@@ -153,7 +177,11 @@ interface ContactSheetModalProps {
   onOpenContextMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   scopedPhotoIds?: string[] | null;
   onClearScopedPhotoIds?: () => void;
+  onDropPhotosToScope?: (photoIds: string[]) => void;
+  onSheetsExportedToDisk?: (info: ExportOrganizeCompletionInfo) => void;
   embedded?: boolean;
+  projectId?: string;
+  projectName?: string;
 }
 
 interface ShiftDragSwapState {
@@ -335,7 +363,11 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   onOpenContextMenu,
   scopedPhotoIds,
   onClearScopedPhotoIds,
+  onDropPhotosToScope,
+  onSheetsExportedToDisk,
   embedded = false,
+  projectId,
+  projectName,
 }) => {
   const modalBodyRef = useRef<HTMLDivElement>(null);
   const [nativeOpenNotice, setNativeOpenNotice] = useState<string | null>(null);
@@ -351,9 +383,9 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
   const [globalFitMode, setGlobalFitMode] = useState<FitMode>('cover');
 
-  // Independent global-apply toggles for Aspect Ratio & Grid Matrix
-  const [applyAspectGlobally, setApplyAspectGlobally] = useState<boolean>(true);
-  const [applyGridGlobally, setApplyGridGlobally] = useState<boolean>(true);
+  // Independent global-apply toggles for Aspect Ratio & Grid Matrix (default OFF per Phase 5)
+  const [applyAspectGlobally, setApplyAspectGlobally] = useState<boolean>(false);
+  const [applyGridGlobally, setApplyGridGlobally] = useState<boolean>(false);
   const [localSlideOverrides, setLocalSlideOverrides] = useState<
     Record<string, ContactSheetSlideOverride>
   >({});
@@ -411,11 +443,37 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   }, [watermark]);
   const stampExactExtension = true;
   const [smartGridEnabled, setSmartGridEnabled] = useState(false);
-  const [smartGridMaxPerSlide, setSmartGridMaxPerSlide] = useState<number>(9);
+  const [smartGridMaxPerSlide, setSmartGridMaxPerSlide] = useState<number>(6);
   const [localCategoryFilter, setLocalCategoryFilter] = useState<string[]>([]);
-  const [scopeMode, setScopeMode] = useState<'category' | 'folder'>('category');
+  const [localCameraFilter, setLocalCameraFilter] = useState<string[]>([]);
+  const [localRatingFilter, setLocalRatingFilter] = useState<number[]>([]);
+  const [scopeMode, setScopeMode] = useState<'selected' | 'rules' | 'folder' | 'all'>('rules');
+  const [ruleDimension, setRuleDimension] = useState<'tags' | 'camera' | 'rating'>('tags');
   const [localFolderFilter, setLocalFolderFilter] = useState<string[]>([]);
+  const [expandedFolderIds, setExpandedFolderIds] = useState<Set<string>>(() => new Set());
   const [includeAllCatalogSheet, setIncludeAllCatalogSheet] = useState(false);
+  const [saveInSubfolders, setSaveInSubfolders] = useState(true);
+  const [nativeOutputDir, setNativeOutputDir] = useState<string>('');
+  const [isWorkspaceDropActive, setIsWorkspaceDropActive] = useState(false);
+  const [sheetZoom, setSheetZoom] = useState<number>(1);
+  const [sheetPan, setSheetPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isPanningSheet, setIsPanningSheet] = useState(false);
+  const sheetPanStartRef = useRef<{
+    startX: number;
+    startY: number;
+    initialPanX: number;
+    initialPanY: number;
+  } | null>(null);
+  const scopePaintRef = useRef<{
+    active: boolean;
+    dimension: 'tags' | 'camera' | 'rating' | 'folder';
+    targetSelected: boolean;
+  } | null>(null);
+  const slideSweepRef = useRef<{
+    active: boolean;
+    targetChecked: boolean;
+  } | null>(null);
+  const prevScopedKeyRef = useRef<string>('');
   const [activePageIndex, setActivePageIndex] = useState(0);
   const [selectedCellIndex, setSelectedCellIndex] = useState<number | null>(0);
   const [selectedCellIndices, setSelectedCellIndices] = useState<Set<number>>(
@@ -424,18 +482,32 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   const [isDraggingCell, setIsDraggingCell] = useState(false);
   const [shiftDragState, setShiftDragState] = useState<ShiftDragSwapState | null>(null);
   const [slideTransitionDir, setSlideTransitionDir] = useState<'next' | 'prev' | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
+  const jobsSnapshot = useSyncExternalStore(
+    subscribeBackgroundJobs,
+    getBackgroundJobsSnapshot,
+    getBackgroundJobsSnapshot
+  );
+  const activeContactSheetJob = jobsSnapshot.runningByKind['contact-sheet'];
+  const latestContactSheetJob = jobsSnapshot.latestByKind['contact-sheet'];
+  const isExporting = Boolean(activeContactSheetJob);
   const [customDirHandle, setCustomDirHandle] = useState<any | null>(null);
   const [outputDirNotice, setOutputDirNotice] = useState<string | null>(null);
   const [usingDownloadsFallback, setUsingDownloadsFallback] = useState(false);
-  const [exportProgress, setExportProgress] = useState<{
-    completed: number;
-    total: number;
-    savedToDisk: boolean;
-    savedPathLabel: string;
-    savedFolderPath?: string;
-    done: boolean;
-  } | null>(null);
+  const relevantSheetJob = activeContactSheetJob || latestContactSheetJob;
+  const exportProgress =
+    relevantSheetJob
+      ? {
+          completed: relevantSheetJob.done,
+          total: relevantSheetJob.total,
+          savedToDisk: Boolean(relevantSheetJob.savedToDisk),
+          savedPathLabel:
+            relevantSheetJob.savedPathLabel ||
+            relevantSheetJob.outputDir ||
+            'Contact Sheets',
+          savedFolderPath: relevantSheetJob.savedFolderPath || relevantSheetJob.outputDir,
+          done: relevantSheetJob.status !== 'running',
+        }
+      : null;
 
   // Slide Selection for Export
   const [selectedSlideKeys, setSelectedSlideKeys] = useState<Set<string>>(() => new Set());
@@ -592,8 +664,8 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     setGlobalAspectId('4:5');
     setGlobalGridId('3x3');
     setGlobalFitMode('cover');
-    setApplyAspectGlobally(true);
-    setApplyGridGlobally(true);
+    setApplyAspectGlobally(false);
+    setApplyGridGlobally(false);
     setCustomAspectW(5);
     setCustomAspectH(7);
     setCustomGridCols(2);
@@ -602,6 +674,9 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     setFilenameStyle('blur');
     setExportResolutionIdx(DEFAULT_EXPORT_RESOLUTION_INDEX);
     setSmartGridEnabled(false);
+    setSmartGridMaxPerSlide(6);
+    setSheetZoom(1);
+    setSheetPan({ x: 0, y: 0 });
     setSelectedCellIndex(0);
     setSelectedCellIndices(new Set());
   }, [
@@ -631,10 +706,22 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       setLocalCategoryFilter(selectedCategoryIds);
       const anyTagged = photos.some((p) => !p.rejected && p.categoryIds.length > 0);
       setIncludeAllCatalogSheet(!anyTagged);
+      if (scopedPhotoIds && scopedPhotoIds.length > 0) {
+        setScopeMode('selected');
+        prevScopedKeyRef.current = scopedPhotoIds.join('|');
+      } else {
+        setScopeMode('rules');
+        setRuleDimension('tags');
+        prevScopedKeyRef.current = '';
+      }
+      setExpandedFolderIds(
+        new Set(sources.filter((s) => s.kind === 'folder').map((s) => s.id))
+      );
+      setSheetZoom(1);
+      setSheetPan({ x: 0, y: 0 });
       setActivePageIndex(0);
       setSelectedCellIndex(0);
       setSelectedCellIndices(new Set());
-      setExportProgress(null);
       setShiftDragState(null);
       knownSlideKeysRef.current = new Set();
       setSlideSelectAnchorIdx(null);
@@ -643,7 +730,35 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         slideStripRef.current.scrollTop = 0;
       }
     }
-  }, [open, selectedCategoryIds, photos]);
+  }, [open, selectedCategoryIds, photos, scopedPhotoIds, sources]);
+
+  // Activate Selected tab automatically whenever a new dragged selection arrives while open
+  useEffect(() => {
+    if (!open) return;
+    const key = scopedPhotoIds && scopedPhotoIds.length > 0 ? scopedPhotoIds.join('|') : '';
+    if (key && key !== prevScopedKeyRef.current) {
+      setScopeMode('selected');
+      setActivePageIndex(0);
+    } else if (!key && scopeMode === 'selected') {
+      setScopeMode('rules');
+      setActivePageIndex(0);
+    }
+    prevScopedKeyRef.current = key;
+  }, [open, scopedPhotoIds, scopeMode]);
+
+  // End drag-paint / slide sweep cleanly on window pointerup
+  useEffect(() => {
+    const endSweeps = () => {
+      scopePaintRef.current = null;
+      slideSweepRef.current = null;
+    };
+    window.addEventListener('pointerup', endSweeps);
+    window.addEventListener('pointercancel', endSweeps);
+    return () => {
+      window.removeEventListener('pointerup', endSweeps);
+      window.removeEventListener('pointercancel', endSweeps);
+    };
+  }, []);
 
   const globalAspectPreset: AspectRatioPreset = useMemo(() => {
     if (globalAspectId === 'custom') {
@@ -664,6 +779,105 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   const isScopedSelection = Boolean(scopedPhotoIds && scopedPhotoIds.length > 0);
   const scopedCount = scopedPhotoIds?.length ?? 0;
 
+  // Resolve active project's primary disk root path so OS pickers default directly to it
+  const projectSourceRootPath = useMemo(() => {
+    for (const s of sources) {
+      if (s.kind !== 'folder') continue;
+      const p = resolveSourceDiskPath(s, sources);
+      if (p) return p;
+    }
+    return '';
+  }, [sources]);
+
+  // Distinct camera models present in non-rejected project photos
+  const availableCameras = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of photos) {
+      if (p.rejected) continue;
+      const cam = (p.exif?.camera || '').trim();
+      const key = cam && cam !== '—' ? cam : 'Unknown Camera';
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  }, [photos]);
+
+  // Star rating buckets present in non-rejected project photos
+  const availableRatings = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const p of photos) {
+      if (p.rejected) continue;
+      const r = Math.max(0, Math.min(5, Math.round(p.rating || 0)));
+      counts.set(r, (counts.get(r) || 0) + 1);
+    }
+    return [5, 4, 3, 2, 1, 0]
+      .map((rating) => ({
+        rating,
+        label: rating === 0 ? 'Unrated' : `${'★'.repeat(rating)} (${rating})`,
+        count: counts.get(rating) || 0,
+      }))
+      .filter((item) => item.count > 0);
+  }, [photos]);
+
+  // Hierarchical folder tree containing ONLY non-empty folders (or ancestors of non-empty folders)
+  interface FolderScopeNode {
+    source: ProjectSource;
+    directCount: number;
+    totalCount: number;
+    children: FolderScopeNode[];
+  }
+  const folderScopeTree = useMemo<FolderScopeNode[]>(() => {
+    const folderSources = sources.filter((s) => s.kind === 'folder');
+    if (folderSources.length === 0) return [];
+    const directMap = new Map<string, number>();
+    for (const p of photos) {
+      if (p.rejected || !p.sourceId) continue;
+      directMap.set(p.sourceId, (directMap.get(p.sourceId) || 0) + 1);
+    }
+    const childrenByParent = new Map<string, ProjectSource[]>();
+    const roots: ProjectSource[] = [];
+    const idSet = new Set(folderSources.map((s) => s.id));
+    for (const s of folderSources) {
+      if (s.parentSourceId && idSet.has(s.parentSourceId)) {
+        const list = childrenByParent.get(s.parentSourceId) || [];
+        list.push(s);
+        childrenByParent.set(s.parentSourceId, list);
+      } else {
+        roots.push(s);
+      }
+    }
+    const buildNode = (src: ProjectSource): FolderScopeNode | null => {
+      const childNodes = (childrenByParent.get(src.id) || [])
+        .map(buildNode)
+        .filter((n): n is FolderScopeNode => n !== null)
+        .sort((a, b) => a.source.name.localeCompare(b.source.name, undefined, { numeric: true }));
+      const directCount = directMap.get(src.id) || 0;
+      const totalCount =
+        directCount + childNodes.reduce((sum, ch) => sum + ch.totalCount, 0);
+      if (totalCount === 0) return null;
+      return { source: src, directCount, totalCount, children: childNodes };
+    };
+    return roots
+      .map(buildNode)
+      .filter((n): n is FolderScopeNode => n !== null)
+      .sort((a, b) => a.source.name.localeCompare(b.source.name, undefined, { numeric: true }));
+  }, [sources, photos]);
+
+  const flatVisibleFolderIds = useMemo(() => {
+    const out: string[] = [];
+    const walk = (nodes: FolderScopeNode[]) => {
+      for (const n of nodes) {
+        out.push(n.source.id);
+        if (n.children.length > 0 && expandedFolderIds.has(n.source.id)) {
+          walk(n.children);
+        }
+      }
+    };
+    walk(folderScopeTree);
+    return out;
+  }, [folderScopeTree, expandedFolderIds]);
+
   const pages: ContactSheetPage[] = useMemo(() => {
     if (!open) return [];
     const opts = {
@@ -674,7 +888,9 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       defaultAspectPreset: globalAspectPreset,
       defaultFitMode: globalFitMode,
     };
-    if (scopedPhotoIds && scopedPhotoIds.length > 0) {
+
+    // 1. Selected (dragged photos)
+    if (scopeMode === 'selected' && scopedPhotoIds && scopedPhotoIds.length > 0) {
       const scopedSet = new Set(scopedPhotoIds);
       const scopedPhotos = photos
         .filter((p) => scopedSet.has(p.id))
@@ -686,25 +902,35 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
           [],
           globalGridPreset,
           true,
-          {
-            applyLayoutGlobally: applyAspectGlobally && applyGridGlobally,
-            applyAspectGlobally,
-            applyGridGlobally,
-            slideOverrides: {},
-            defaultAspectPreset: globalAspectPreset,
-            defaultFitMode: globalFitMode,
-          }
+          { ...opts, slideOverrides: {} }
         );
         return scopedBuilt.map((pg, i) => ({
           ...pg,
           categoryId: 'dropped_selection',
-          categoryName: `Selection (${scopedPhotos.length})`,
+          categoryName: `Selected (${scopedPhotos.length})`,
           categoryColor: '#94BA46',
           slideKey: `dropped_selection_sheet_${i + 1}`,
-          outputFilename: `Selection_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
+          outputFilename: `Selected_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
         }));
       }
     }
+
+    // 2. All non-rejected photos in project
+    if (scopeMode === 'all') {
+      const allNonRejected = photos.filter((p) => !p.rejected);
+      if (allNonRejected.length === 0) return [];
+      const builtAll = buildContactSheetPages(allNonRejected, [], [], globalGridPreset, true, opts);
+      return builtAll.map((pg, i) => ({
+        ...pg,
+        categoryId: 'all_photos',
+        categoryName: 'All Photos',
+        categoryColor: '#94BA46',
+        slideKey: `all_photos_sheet_${i + 1}`,
+        outputFilename: `All_Photos_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
+      }));
+    }
+
+    // 3. Folder scope (hierarchical non-empty folders)
     if (scopeMode === 'folder') {
       const folderSources = sources.filter((s) => s.kind === 'folder');
       const targetSources =
@@ -723,7 +949,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
           true,
           opts
         );
-        const safeName = src.name.replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '') || 'Folder';
+        const safeName = sanitizeSegment(src.name, 'Folder');
         builtFolder.forEach((pg, i) => {
           folderPages.push({
             ...pg,
@@ -737,6 +963,68 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       }
       if (folderPages.length > 0) return folderPages;
     }
+
+    // 4. Rules scope: Camera dimension
+    if (scopeMode === 'rules' && ruleDimension === 'camera') {
+      const targetCameras =
+        localCameraFilter.length > 0
+          ? localCameraFilter
+          : availableCameras.map((c) => c.name);
+      const camPages: ContactSheetPage[] = [];
+      for (const camName of targetCameras) {
+        const camPhotos = photos.filter((p) => {
+          if (p.rejected) return false;
+          const raw = (p.exif?.camera || '').trim();
+          const key = raw && raw !== '—' ? raw : 'Unknown Camera';
+          return key === camName;
+        });
+        if (camPhotos.length === 0) continue;
+        const builtCam = buildContactSheetPages(camPhotos, [], [], globalGridPreset, true, opts);
+        const safeName = sanitizeSegment(camName, 'Camera');
+        builtCam.forEach((pg, i) => {
+          camPages.push({
+            ...pg,
+            categoryId: `camera:${camName}`,
+            categoryName: camName,
+            categoryColor: '#38BDF8',
+            slideKey: `camera_${safeName}_sheet_${i + 1}`,
+            outputFilename: `${safeName}_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
+          });
+        });
+      }
+      return camPages;
+    }
+
+    // 5. Rules scope: Rating dimension
+    if (scopeMode === 'rules' && ruleDimension === 'rating') {
+      const targetRatings =
+        localRatingFilter.length > 0
+          ? localRatingFilter
+          : availableRatings.map((r) => r.rating);
+      const ratingPages: ContactSheetPage[] = [];
+      for (const r of targetRatings) {
+        const label = r === 0 ? 'Unrated' : `${r} Stars`;
+        const rPhotos = photos.filter(
+          (p) => !p.rejected && Math.max(0, Math.min(5, Math.round(p.rating || 0))) === r
+        );
+        if (rPhotos.length === 0) continue;
+        const builtR = buildContactSheetPages(rPhotos, [], [], globalGridPreset, true, opts);
+        const safeName = sanitizeSegment(label, 'Rating');
+        builtR.forEach((pg, i) => {
+          ratingPages.push({
+            ...pg,
+            categoryId: `rating:${r}`,
+            categoryName: label,
+            categoryColor: '#FBBF24',
+            slideKey: `rating_${r}_sheet_${i + 1}`,
+            outputFilename: `${safeName}_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
+          });
+        });
+      }
+      return ratingPages;
+    }
+
+    // 6. Rules scope: Tags dimension (default)
     const built = buildContactSheetPages(
       photos,
       categories,
@@ -755,8 +1043,13 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     categories,
     sources,
     scopeMode,
+    ruleDimension,
     localFolderFilter,
     localCategoryFilter,
+    localCameraFilter,
+    localRatingFilter,
+    availableCameras,
+    availableRatings,
     globalGridPreset,
     globalAspectPreset,
     globalFitMode,
@@ -1538,35 +1831,65 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     e.stopPropagation();
     if (!currentPage) return;
 
-    const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
-    if (!hit) return;
+    // Shift + Mouse Wheel: preserve per-cell zoom inside hovered cell
+    if (e.shiftKey) {
+      const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
+      if (!hit) return;
 
-    const targetPhoto = currentPage.photos[hit.cellIdx];
-    if (!targetPhoto) return;
+      const targetPhoto = currentPage.photos[hit.cellIdx];
+      if (!targetPhoto) return;
 
-    const now = Date.now();
-    if (now - lastWheelSnapshotTimeRef.current > 600) {
-      pushUndoSnapshot();
+      const now = Date.now();
+      if (now - lastWheelSnapshotTimeRef.current > 600) {
+        pushUndoSnapshot();
+      }
+      lastWheelSnapshotTimeRef.current = now;
+
+      setSelectedCellIndex(hit.cellIdx);
+      const cropKey = getContactSheetCellCropKey(currentPage.categoryId, targetPhoto.id);
+      const existing = cellCrops[cropKey] || { zoom: 1, panX: 0, panY: 0 };
+
+      const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
+      const nextZoom = Math.max(0.6, Math.min(5, Number((existing.zoom * factor).toFixed(3))));
+
+      onUpdateCellCrop(cropKey, {
+        zoom: nextZoom,
+        panX: nextZoom <= 1 ? 0 : existing.panX,
+        panY: nextZoom <= 1 ? 0 : existing.panY,
+      });
+      return;
     }
-    lastWheelSnapshotTimeRef.current = now;
 
-    setSelectedCellIndex(hit.cellIdx);
-    const cropKey = getContactSheetCellCropKey(currentPage.categoryId, targetPhoto.id);
-    const existing = cellCrops[cropKey] || { zoom: 1, panX: 0, panY: 0 };
-
-    const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
-    const nextZoom = Math.max(0.6, Math.min(5, Number((existing.zoom * factor).toFixed(3))));
-
-    onUpdateCellCrop(cropKey, {
-      zoom: nextZoom,
-      panX: nextZoom <= 1 ? 0 : existing.panX,
-      panY: nextZoom <= 1 ? 0 : existing.panY,
+    // Normal Mouse Wheel: smoothly zoom entire contact sheet slide
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    setSheetZoom((prev) => {
+      const raw = prev * factor;
+      const clamped = Math.max(1, Math.min(5, Number(raw.toFixed(3))));
+      if (clamped <= 1.01) {
+        setSheetPan({ x: 0, y: 0 });
+        return 1;
+      }
+      return clamped;
     });
   };
 
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 || !currentPage) return;
     e.stopPropagation();
+
+    // When whole-sheet zoom > 1, drag pans the entire slide smoothly (unless Shift/Ctrl held)
+    if (sheetZoom > 1 && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      setIsPanningSheet(true);
+      sheetPanStartRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        initialPanX: sheetPan.x,
+        initialPanY: sheetPan.y,
+      };
+      return;
+    }
+
     const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
     if (!hit) {
       setSelectedCellIndex(null);
@@ -1637,6 +1960,16 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (shiftDragState) return;
+    if (isPanningSheet && sheetPanStartRef.current) {
+      const st = sheetPanStartRef.current;
+      const dx = e.clientX - st.startX;
+      const dy = e.clientY - st.startY;
+      setSheetPan({
+        x: Math.round(st.initialPanX + dx),
+        y: Math.round(st.initialPanY + dy),
+      });
+      return;
+    }
     if (!isDraggingCell || !dragStateRef.current) return;
     const st = dragStateRef.current;
     const dx = (e.clientX - st.startX) / Math.max(40, st.cellWidthPx);
@@ -1653,12 +1986,19 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   };
 
   const handleCanvasMouseUp = () => {
+    setIsPanningSheet(false);
+    sheetPanStartRef.current = null;
     setIsDraggingCell(false);
     dragStateRef.current = null;
   };
 
   const handleCanvasDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!currentPage) return;
+    if (sheetZoom > 1) {
+      setSheetZoom(1);
+      setSheetPan({ x: 0, y: 0 });
+      return;
+    }
     const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
     if (!hit) return;
     const targetPhoto = currentPage.photos[hit.cellIdx];
@@ -1666,16 +2006,6 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     pushUndoSnapshot();
     const cropKey = getContactSheetCellCropKey(currentPage.categoryId, targetPhoto.id);
     onUpdateCellCrop(cropKey, { zoom: 1, panX: 0, panY: 0 });
-  };
-
-  const toggleCategoryInModal = (catId: string) => {
-    if (isScopedSelection && onClearScopedPhotoIds) {
-      onClearScopedPhotoIds();
-    }
-    setLocalCategoryFilter((prev) =>
-      prev.includes(catId) ? prev.filter((id) => id !== catId) : [...prev, catId]
-    );
-    setActivePageIndex(0);
   };
 
   const activeCellCropKey =
@@ -1690,6 +2020,18 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
   const handleChooseOutputFolder = async (): Promise<any | null> => {
     setOutputDirNotice(null);
+    const native = getLumiNative();
+    if (native?.fs?.pickDirectory) {
+      const defaultStart = nativeOutputDir || projectSourceRootPath || undefined;
+      const pickedPath = await native.fs.pickDirectory(defaultStart);
+      if (pickedPath) {
+        setNativeOutputDir(pickedPath);
+        setUsingDownloadsFallback(false);
+        setOutputDirNotice(null);
+        return pickedPath;
+      }
+      return null;
+    }
     const pickRes = await pickDirectorySafe(
       rememberedExportDirHandle || activeDir,
       'luminance-contact-sheet-export'
@@ -1724,128 +2066,79 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
   const handleDownloadCurrentSheet = async () => {
     if (!currentPage || isExporting) return;
-    setIsExporting(true);
-    try {
-      let saveFileHandle: any = null;
-      let targetDirHandle: any = activeDir;
+    const native = getLumiNative();
+    let saveFileHandle: any = null;
+    let targetDirHandle: any = activeDir;
+    let targetNativeDir = nativeOutputDir;
 
-      if (typeof (window as any).showSaveFilePicker === 'function') {
-        const pickRes = await pickSaveFileSafe(
-          currentPage.outputFilename,
-          rememberedExportDirHandle || targetDirHandle,
-          'luminance-contact-sheet-export'
-        );
-        if (pickRes.status === 'cancelled') {
-          setIsExporting(false);
-          return;
-        }
-        if (pickRes.status === 'picked' && pickRes.handle) {
-          saveFileHandle = pickRes.handle;
-        }
-      } else if (!targetDirHandle && typeof (window as any).showDirectoryPicker === 'function') {
-        const pickRes = await pickDirectorySafe(
-          rememberedExportDirHandle || targetDirHandle,
-          'luminance-contact-sheet-export'
-        );
-        if (pickRes.status === 'cancelled') {
-          setIsExporting(false);
-          return;
-        }
-        if (pickRes.status === 'picked' && pickRes.handle) {
-          targetDirHandle = pickRes.handle;
-          setCustomDirHandle(pickRes.handle);
-          onRememberExportDirHandle?.(pickRes.handle);
-        }
+    if (native?.fs?.writeFile) {
+      if (!targetNativeDir && native.fs.pickDirectory) {
+        const picked = await native.fs.pickDirectory(projectSourceRootPath || undefined);
+        if (!picked) return;
+        targetNativeDir = picked;
+        setNativeOutputDir(picked);
       }
-
-      const offscreenCanvas = document.createElement('canvas');
-      const baseExportAspect = currentPage.aspectPreset || globalAspectPreset;
-      const exportDims = scalePresetToResolution(
-        baseExportAspect.width,
-        baseExportAspect.height,
-        exportResolutionIdx
+    } else if (!targetDirHandle && typeof (window as any).showSaveFilePicker === 'function') {
+      const pickRes = await pickSaveFileSafe(
+        currentPage.outputFilename,
+        rememberedExportDirHandle || targetDirHandle,
+        'luminance-contact-sheet-export'
       );
-      await renderContactSheetToCanvas(
-        offscreenCanvas,
-        currentPage,
-        { ...baseExportAspect, width: exportDims.width, height: exportDims.height },
-        currentPage.gridPreset || globalGridPreset,
-        currentPage.fitMode || globalFitMode,
-        1,
-        stampExactExtension,
-        cellCrops,
-        null,
-        null,
-        showFilenameOnSheet,
-        undefined,
-        filenameStyle,
-        undefined,
-        watermark
+      if (pickRes.status === 'cancelled') return;
+      if (pickRes.status === 'picked' && pickRes.handle) {
+        saveFileHandle = pickRes.handle;
+      }
+    } else if (!targetDirHandle && typeof (window as any).showDirectoryPicker === 'function') {
+      const pickRes = await pickDirectorySafe(
+        rememberedExportDirHandle || targetDirHandle,
+        'luminance-contact-sheet-export'
       );
-      const blob = await canvasToJpegBlob(offscreenCanvas, 0.96);
-
-      if (saveFileHandle && typeof saveFileHandle.createWritable === 'function') {
-        const writable = await saveFileHandle.createWritable();
-        await writable.write(blob);
-        await writable.close();
-        const savedName = saveFileHandle.name || currentPage.outputFilename;
-        setExportProgress({
-          completed: 1,
-          total: 1,
-          savedToDisk: true,
-          savedPathLabel: savedName,
-          done: true,
-        });
-        return;
+      if (pickRes.status === 'cancelled') return;
+      if (pickRes.status === 'picked' && pickRes.handle) {
+        targetDirHandle = pickRes.handle;
+        setCustomDirHandle(pickRes.handle);
+        onRememberExportDirHandle?.(pickRes.handle);
       }
-
-      if (targetDirHandle && typeof targetDirHandle.getFileHandle === 'function') {
-        const existingNames = await listDirectoryFilenames(targetDirHandle);
-        const safeFilename = resolveNonCollidingFilename(
-          currentPage.outputFilename,
-          existingNames
-        );
-        const pathLabel = `${targetDirHandle.name}/${safeFilename}`;
-        const fh = await targetDirHandle.getFileHandle(safeFilename, { create: true });
-        const writable = await fh.createWritable();
-        await writable.write(blob);
-        await writable.close();
-        setExportProgress({
-          completed: 1,
-          total: 1,
-          savedToDisk: true,
-          savedPathLabel: pathLabel,
-          done: true,
-        });
-        return;
-      }
-
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = currentPage.outputFilename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      setExportProgress({
-        completed: 1,
-        total: 1,
-        savedToDisk: false,
-        savedPathLabel: `Downloads/${currentPage.outputFilename}`,
-        done: true,
-      });
-    } finally {
-      setIsExporting(false);
     }
+
+    startPersistentContactSheetJob({
+      projectId,
+      projectName,
+      pages: [currentPage],
+      globalAspectPreset,
+      globalGridPreset,
+      globalFitMode,
+      exportResolutionIdx,
+      stampExactExtension,
+      cellCrops,
+      showFilenameOnSheet,
+      filenameStyle,
+      watermark,
+      saveInSubfolders,
+      targetNativeDir,
+      targetDirHandle,
+      saveFileHandle,
+      sources,
+      onSheetsExportedToDisk,
+    });
   };
 
   const handleBatchExportAll = async () => {
     if (selectedPagesForExport.length === 0 || isExporting) return;
     const targetPages = selectedPagesForExport;
+    const native = getLumiNative();
 
     let targetDirHandle = activeDir;
-    if (typeof (window as any).showDirectoryPicker === 'function') {
+    let targetNativeDir = nativeOutputDir;
+
+    if (native?.fs?.writeFile) {
+      if (!targetNativeDir && native.fs.pickDirectory) {
+        const picked = await native.fs.pickDirectory(projectSourceRootPath || undefined);
+        if (!picked) return;
+        targetNativeDir = picked;
+        setNativeOutputDir(picked);
+      }
+    } else if (!targetDirHandle && typeof (window as any).showDirectoryPicker === 'function') {
       const pickRes = await pickDirectorySafe(
         rememberedExportDirHandle || targetDirHandle,
         'luminance-contact-sheet-export'
@@ -1860,101 +2153,29 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       }
     }
 
-    setIsExporting(true);
-    const folderLabel = targetDirHandle ? `${targetDirHandle.name}/` : 'Browser Downloads/';
-
-    setExportProgress({
-      completed: 0,
-      total: targetPages.length,
-      savedToDisk: Boolean(targetDirHandle),
-      savedPathLabel: folderLabel,
-      done: false,
+    startPersistentContactSheetJob({
+      projectId,
+      projectName,
+      pages: targetPages,
+      globalAspectPreset,
+      globalGridPreset,
+      globalFitMode,
+      exportResolutionIdx,
+      stampExactExtension,
+      cellCrops,
+      showFilenameOnSheet,
+      filenameStyle,
+      watermark,
+      saveInSubfolders,
+      targetNativeDir,
+      targetDirHandle,
+      sources,
+      onSheetsExportedToDisk,
     });
-
-    try {
-      const existingNames = targetDirHandle
-        ? await listDirectoryFilenames(targetDirHandle)
-        : new Set<string>();
-
-      const offscreenCanvas = document.createElement('canvas');
-
-      await preloadContactSheetPageTiles(targetPages[0]);
-
-      for (let i = 0; i < targetPages.length; i++) {
-        const page = targetPages[i];
-        const nextPreload =
-          i + 1 < targetPages.length
-            ? preloadContactSheetPageTiles(targetPages[i + 1])
-            : Promise.resolve();
-
-        const baseExportAspect = page.aspectPreset || globalAspectPreset;
-        const exportDims = scalePresetToResolution(
-          baseExportAspect.width,
-          baseExportAspect.height,
-          exportResolutionIdx
-        );
-        await renderContactSheetToCanvas(
-          offscreenCanvas,
-          page,
-          { ...baseExportAspect, width: exportDims.width, height: exportDims.height },
-          page.gridPreset || globalGridPreset,
-          page.fitMode || globalFitMode,
-          1,
-          stampExactExtension,
-          cellCrops,
-          null,
-          null,
-          showFilenameOnSheet,
-          undefined,
-          filenameStyle,
-          undefined,
-          watermark
-        );
-
-        const [blob] = await Promise.all([
-          canvasToJpegBlob(offscreenCanvas, 0.96),
-          nextPreload,
-        ]);
-
-        const safeFilename = resolveNonCollidingFilename(page.outputFilename, existingNames);
-        existingNames.add(safeFilename.toLowerCase());
-
-        if (targetDirHandle && typeof targetDirHandle.getFileHandle === 'function') {
-          const fileHandle = await targetDirHandle.getFileHandle(safeFilename, {
-            create: true,
-          });
-          const writable = await fileHandle.createWritable();
-          await writable.write(blob);
-          await writable.close();
-        } else {
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = safeFilename;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 6000);
-          if (i < targetPages.length - 1) {
-            await new Promise((r) => setTimeout(r, 120));
-          }
-        }
-
-        setExportProgress({
-          completed: i + 1,
-          total: targetPages.length,
-          savedToDisk: Boolean(targetDirHandle),
-          savedPathLabel: folderLabel,
-          done: i + 1 === targetPages.length,
-        });
-      }
-    } finally {
-      setIsExporting(false);
-    }
   };
 
   const handleOpenContactSheetOutputFolder = async () => {
-    const label = exportProgress?.savedFolderPath || exportProgress?.savedPathLabel || activeDir?.name || 'Contact_Sheets';
+    const label = nativeOutputDir || exportProgress?.savedFolderPath || exportProgress?.savedPathLabel || activeDir?.name || 'Contact_Sheets';
     const openedNative = await tryOpenNativeFolderInExe(label);
     if (!openedNative) {
       const isElectron = Boolean(typeof window !== 'undefined' && window.lumiNative?.isElectron);
@@ -2093,9 +2314,44 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       role={embedded ? 'region' : 'dialog'}
       aria-label="Contact Sheet Studio"
       data-testid="contact-sheet-modal"
+      onDragEnter={(e) => {
+        if (!onDropPhotosToScope) return;
+        if (!hasPhotoDragPayload(e.dataTransfer) && !isInternalDragActive()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!isWorkspaceDropActive) setIsWorkspaceDropActive(true);
+      }}
+      onDragOver={(e) => {
+        if (!onDropPhotosToScope) return;
+        if (!hasPhotoDragPayload(e.dataTransfer) && !isInternalDragActive()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        if (!isWorkspaceDropActive) setIsWorkspaceDropActive(true);
+      }}
+      onDragLeave={(e) => {
+        const next = e.relatedTarget as Node | null;
+        if (!next || !e.currentTarget.contains(next)) {
+          setIsWorkspaceDropActive(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (!onDropPhotosToScope) return;
+        if (!hasPhotoDragPayload(e.dataTransfer) && !isInternalDragActive()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setIsWorkspaceDropActive(false);
+        const ids = decodeDraggedPhotoIds(e.dataTransfer);
+        clearActiveDraggedPhotoIds();
+        if (ids.length > 0) {
+          onDropPhotosToScope(ids);
+        }
+      }}
       className={
         embedded
-          ? 'flex-1 min-h-0 min-w-0 h-full w-full bg-[#0F1012] flex flex-col overflow-hidden select-none'
+          ? `flex-1 min-h-0 min-w-0 h-full w-full bg-[#0F1012] flex flex-col overflow-hidden select-none ${
+              isWorkspaceDropActive ? 'ring-2 ring-inset ring-amber-400/70' : ''
+            }`
           : 'fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 select-none'
       }
     >
@@ -2174,182 +2430,534 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         >
           {/* 2. Left Sidebar (Compact 5-card layout fitting above the fold at 1440×900) */}
           <aside className="w-full lg:w-[278px] xl:w-[294px] shrink-0 bg-[#141518] border-b lg:border-b-0 lg:border-r border-neutral-800/80 p-2 space-y-1.5 overflow-y-auto">
-            {/* Category / Person Scope */}
-            <div className="p-1.5 rounded-lg bg-[#0F1012] border border-neutral-800/80 space-y-1">
+            {/* Scope (Selected | Rules | Folder | All) */}
+            <div
+              data-testid="contact-sheet-scope-panel"
+              className="p-2 rounded-lg bg-[#0F1012] border border-neutral-800/80 space-y-1.5"
+            >
               <div className="flex items-center justify-between gap-1 px-0.5">
                 <span className="text-[10.5px] font-semibold text-neutral-200">
-                  Category / Person Scope
+                  Scope
                 </span>
-                <div className="inline-flex items-center rounded bg-[#141518] border border-neutral-800 p-0.5">
-                  <button
-                    type="button"
-                    data-testid="contact-sheet-scope-category-btn"
-                    onClick={() => {
-                      setScopeMode('category');
-                      setActivePageIndex(0);
-                    }}
-                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-medium cursor-pointer transition-colors ${
-                      scopeMode === 'category'
-                        ? 'bg-neutral-800 text-white'
-                        : 'text-neutral-500 hover:text-neutral-300'
-                    }`}
-                  >
-                    By Tag
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="contact-sheet-scope-folder-btn"
-                    onClick={() => {
-                      setScopeMode('folder');
-                      setActivePageIndex(0);
-                    }}
-                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-medium cursor-pointer transition-colors ${
-                      scopeMode === 'folder'
-                        ? 'bg-neutral-800 text-white'
-                        : 'text-neutral-500 hover:text-neutral-300'
-                    }`}
-                  >
-                    By Folder
-                  </button>
-                </div>
+                {isScopedSelection && scopeMode === 'selected' && (
+                  <span className="text-[10px] font-medium text-amber-300 tabular-nums">
+                    {scopedCount} photo{scopedCount === 1 ? '' : 's'}
+                  </span>
+                )}
               </div>
 
-              {isScopedSelection && (
-                <div
-                  data-testid="contact-sheet-scoped-banner"
-                  className="flex items-center justify-between gap-2 px-2 py-1 rounded-md bg-amber-500/12 border border-amber-500/35"
-                >
-                  <span className="text-[10.5px] font-medium text-amber-300">
-                    Selection: {scopedCount} photo{scopedCount === 1 ? '' : 's'}
-                  </span>
-                  {onClearScopedPhotoIds && (
-                    <button
-                      type="button"
-                      data-testid="contact-sheet-clear-scope-btn"
-                      onClick={() => {
-                        onClearScopedPhotoIds();
-                        setActivePageIndex(0);
-                      }}
-                      className="inline-flex items-center gap-0.5 text-[10px] font-medium text-amber-200 hover:text-white cursor-pointer"
-                    >
-                      <X className="w-2.5 h-2.5" />
-                      <span>Show All</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {scopeMode === 'folder' ? (
-                <div className="flex flex-wrap gap-1" data-testid="contact-sheet-folder-scope-list">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isScopedSelection && onClearScopedPhotoIds) {
-                        onClearScopedPhotoIds();
-                      }
-                      setLocalFolderFilter([]);
-                      setActivePageIndex(0);
-                    }}
-                    className={`px-2 py-1 rounded-md text-[10.5px] font-medium border flex items-center gap-1.5 transition-colors cursor-pointer ${
-                      !isScopedSelection && localFolderFilter.length === 0
-                        ? 'bg-[#1B1D21] text-white border-amber-400/50'
-                        : 'bg-transparent text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:border-neutral-700'
-                    }`}
-                  >
-                    <span>
-                      All Folders ({sources.filter((s) => s.kind === 'folder').length})
-                    </span>
-                  </button>
-                  {sources.filter((s) => s.kind === 'folder').length === 0 ? (
-                    <span className="text-[10px] text-neutral-500 px-1 py-0.5">
-                      No project folders detected
-                    </span>
-                  ) : (
-                    sources
-                      .filter((s) => s.kind === 'folder')
-                      .map((src) => {
-                        const count = photos.filter(
-                          (p) => !p.rejected && p.sourceId === src.id
-                        ).length;
-                        const active = localFolderFilter.includes(src.id);
-                        return (
-                          <button
-                            key={src.id}
-                            type="button"
-                            onClick={() => {
-                              setLocalFolderFilter((prev) =>
-                                prev.includes(src.id)
-                                  ? prev.filter((id) => id !== src.id)
-                                  : [...prev, src.id]
-                              );
-                              setActivePageIndex(0);
-                            }}
-                            className={`px-2 py-1 rounded-md text-[10.5px] font-medium border flex items-center gap-1 transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#1B1D21] text-white border-amber-400/60'
-                                : 'bg-transparent text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:border-neutral-700'
-                            }`}
-                          >
-                            <span>{src.name}</span>
-                            <span className="text-[10px] text-neutral-500 tabular-nums">
-                              ({count})
-                            </span>
-                          </button>
-                        );
-                      })
-                  )}
-                </div>
-              ) : (
-              <div className="flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isScopedSelection && onClearScopedPhotoIds) {
-                      onClearScopedPhotoIds();
-                    }
-                    setLocalCategoryFilter([]);
-                    setActivePageIndex(0);
-                  }}
-                  className={`px-2 py-1 rounded-md text-[10.5px] font-medium border flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    !isScopedSelection && localCategoryFilter.length === 0
-                      ? 'bg-[#1B1D21] text-white border-amber-400/50'
-                      : 'bg-transparent text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:border-neutral-700'
-                  }`}
-                >
-                  {!isScopedSelection && localCategoryFilter.length === 0 && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                  )}
-                  <span>All Categories ({categories.length})</span>
-                </button>
-                {categories.map((cat) => {
-                  const count = photos.filter(
-                    (p) => !p.rejected && p.categoryIds.includes(cat.id)
-                  ).length;
-                  const active = localCategoryFilter.includes(cat.id);
+              {/* Primary Segmented Slider: [Selected |] Rules | Folder | All */}
+              <div
+                role="tablist"
+                aria-label="Contact sheet scope"
+                className={`grid gap-0.5 p-0.5 rounded-md bg-[#141518] border border-neutral-800 ${
+                  isScopedSelection ? 'grid-cols-4' : 'grid-cols-3'
+                }`}
+              >
+                {(isScopedSelection
+                  ? ([
+                      { id: 'selected', label: 'Selected' },
+                      { id: 'rules', label: 'Rules' },
+                      { id: 'folder', label: 'Folder' },
+                      { id: 'all', label: 'All' },
+                    ] as const)
+                  : ([
+                      { id: 'rules', label: 'Rules' },
+                      { id: 'folder', label: 'Folder' },
+                      { id: 'all', label: 'All' },
+                    ] as const)
+                ).map((tab) => {
+                  const active = scopeMode === tab.id;
                   return (
                     <button
-                      key={cat.id}
+                      key={tab.id}
                       type="button"
-                      onClick={() => toggleCategoryInModal(cat.id)}
-                      className={`px-2 py-1 rounded-md text-[10.5px] font-medium border flex items-center gap-1 transition-colors cursor-pointer ${
+                      role="tab"
+                      aria-selected={active}
+                      data-testid={`contact-sheet-scope-${tab.id}-btn`}
+                      onClick={() => {
+                        setScopeMode(tab.id);
+                        setActivePageIndex(0);
+                      }}
+                      className={`h-6 px-1.5 rounded text-[10px] font-medium transition-colors cursor-pointer truncate ${
                         active
-                          ? 'bg-[#1B1D21] text-white border-amber-400/60'
-                          : 'bg-transparent text-neutral-400 border-neutral-800 hover:text-neutral-200 hover:border-neutral-700'
+                          ? tab.id === 'selected'
+                            ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
+                            : 'bg-[#1B1D21] text-white border border-neutral-700/80'
+                          : 'text-neutral-400 hover:text-neutral-200 border border-transparent'
                       }`}
                     >
-                      {active && (
-                        <span
-                          className="w-1.5 h-1.5 rounded-full shrink-0"
-                          style={{ backgroundColor: cat.color }}
-                        />
-                      )}
-                      <span>{cat.name}</span>
-                      <span className="text-[10px] text-neutral-500 tabular-nums">({count})</span>
+                      {tab.label}
                     </button>
                   );
                 })}
               </div>
+
+              {/* Compact Clear Selected button whenever Selected session tab exists */}
+              {isScopedSelection && onClearScopedPhotoIds && (
+                <button
+                  type="button"
+                  data-testid="contact-sheet-clear-scope-btn"
+                  onClick={() => {
+                    onClearScopedPhotoIds();
+                    setScopeMode('rules');
+                    setActivePageIndex(0);
+                  }}
+                  className="w-full h-6 px-2 rounded bg-[#141518] hover:bg-rose-950/40 border border-neutral-800 hover:border-rose-500/40 text-[10px] font-medium text-neutral-300 hover:text-rose-200 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                >
+                  <X className="w-2.5 h-2.5" />
+                  <span>Clear Selected ({scopedCount})</span>
+                </button>
               )}
+
+              {/* Smoothly Expanding Secondary Panel for Rules (Tags | Camera | Rating) */}
+              <div
+                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${
+                  scopeMode === 'rules'
+                    ? 'grid-rows-[1fr] opacity-100'
+                    : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="pt-1 space-y-1.5">
+                    <div
+                      role="tablist"
+                      aria-label="Rule dimension"
+                      className="grid grid-cols-3 gap-0.5 p-0.5 rounded-md bg-[#141518] border border-neutral-800/80"
+                    >
+                      {(
+                        [
+                          { id: 'tags', label: 'Tags' },
+                          { id: 'camera', label: 'Camera' },
+                          { id: 'rating', label: 'Rating' },
+                        ] as const
+                      ).map((dim) => {
+                        const active = ruleDimension === dim.id;
+                        return (
+                          <button
+                            key={dim.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            data-testid={`contact-sheet-rule-${dim.id}-btn`}
+                            onClick={() => {
+                              setRuleDimension(dim.id);
+                              setActivePageIndex(0);
+                            }}
+                            className={`h-5 px-1 rounded text-[9.5px] font-medium transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-neutral-800 text-white'
+                                : 'text-neutral-500 hover:text-neutral-300'
+                            }`}
+                          >
+                            {dim.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Batch toggle bar (All / Clear) */}
+                    <div className="flex items-center justify-between px-0.5 text-[9.5px] text-neutral-500">
+                      <span className="truncate">
+                        {ruleDimension === 'tags'
+                          ? localCategoryFilter.length === 0
+                            ? 'All tags active'
+                            : `${localCategoryFilter.length} selected`
+                          : ruleDimension === 'camera'
+                          ? localCameraFilter.length === 0
+                            ? 'All cameras active'
+                            : `${localCameraFilter.length} selected`
+                          : localRatingFilter.length === 0
+                          ? 'All ratings active'
+                          : `${localRatingFilter.length} selected`}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (ruleDimension === 'tags') {
+                              setLocalCategoryFilter(categories.map((c) => c.id));
+                            } else if (ruleDimension === 'camera') {
+                              setLocalCameraFilter(availableCameras.map((c) => c.name));
+                            } else {
+                              setLocalRatingFilter(availableRatings.map((r) => r.rating));
+                            }
+                            setActivePageIndex(0);
+                          }}
+                          className="hover:text-neutral-200 cursor-pointer"
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (ruleDimension === 'tags') setLocalCategoryFilter([]);
+                            else if (ruleDimension === 'camera') setLocalCameraFilter([]);
+                            else setLocalRatingFilter([]);
+                            setActivePageIndex(0);
+                          }}
+                          className="hover:text-neutral-200 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Row-based selectable & drag-paintable list */}
+                    <div
+                      data-testid={`contact-sheet-rules-list-${ruleDimension}`}
+                      className="max-h-40 overflow-y-auto rounded-md border border-neutral-800/80 bg-[#141518] divide-y divide-neutral-800/50 select-none"
+                    >
+                      {ruleDimension === 'tags' &&
+                        (categories.length === 0 ? (
+                          <div className="px-2 py-2 text-[10px] text-neutral-500">
+                            No tags created yet
+                          </div>
+                        ) : (
+                          categories.map((cat) => {
+                            const count = photos.filter(
+                              (p) => !p.rejected && p.categoryIds.includes(cat.id)
+                            ).length;
+                            const active = localCategoryFilter.includes(cat.id);
+                            return (
+                              <div
+                                key={cat.id}
+                                role="option"
+                                aria-selected={active}
+                                onPointerDown={(e) => {
+                                  if (e.button !== 0) return;
+                                  e.preventDefault();
+                                  const nextSel = !active;
+                                  scopePaintRef.current = {
+                                    active: true,
+                                    dimension: 'tags',
+                                    targetSelected: nextSel,
+                                  };
+                                  setLocalCategoryFilter((prev) =>
+                                    nextSel
+                                      ? Array.from(new Set([...prev, cat.id]))
+                                      : prev.filter((id) => id !== cat.id)
+                                  );
+                                  setActivePageIndex(0);
+                                }}
+                                onPointerEnter={() => {
+                                  const p = scopePaintRef.current;
+                                  if (!p?.active || p.dimension !== 'tags') return;
+                                  setLocalCategoryFilter((prev) =>
+                                    p.targetSelected
+                                      ? Array.from(new Set([...prev, cat.id]))
+                                      : prev.filter((id) => id !== cat.id)
+                                  );
+                                  setActivePageIndex(0);
+                                }}
+                                className={`h-7 px-2 flex items-center justify-between gap-2 text-[10.5px] cursor-pointer transition-colors ${
+                                  active
+                                    ? 'bg-amber-500/12 text-white'
+                                    : 'text-neutral-300 hover:bg-[#1B1D21]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className={`w-3 h-3 rounded-[3px] border flex items-center justify-center shrink-0 ${
+                                      active
+                                        ? 'bg-amber-500 border-amber-400 text-neutral-950'
+                                        : 'border-neutral-600 bg-transparent'
+                                    }`}
+                                  >
+                                    {active && <Check className="w-2 h-2 stroke-[3]" />}
+                                  </span>
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: cat.color }}
+                                  />
+                                  <span className="truncate">{cat.name}</span>
+                                </span>
+                                <span className="text-[10px] text-neutral-500 tabular-nums shrink-0">
+                                  {count}
+                                </span>
+                              </div>
+                            );
+                          })
+                        ))}
+
+                      {ruleDimension === 'camera' &&
+                        (availableCameras.length === 0 ? (
+                          <div className="px-2 py-2 text-[10px] text-neutral-500">
+                            No camera metadata found
+                          </div>
+                        ) : (
+                          availableCameras.map((cam) => {
+                            const active = localCameraFilter.includes(cam.name);
+                            return (
+                              <div
+                                key={cam.name}
+                                role="option"
+                                aria-selected={active}
+                                onPointerDown={(e) => {
+                                  if (e.button !== 0) return;
+                                  e.preventDefault();
+                                  const nextSel = !active;
+                                  scopePaintRef.current = {
+                                    active: true,
+                                    dimension: 'camera',
+                                    targetSelected: nextSel,
+                                  };
+                                  setLocalCameraFilter((prev) =>
+                                    nextSel
+                                      ? Array.from(new Set([...prev, cam.name]))
+                                      : prev.filter((n) => n !== cam.name)
+                                  );
+                                  setActivePageIndex(0);
+                                }}
+                                onPointerEnter={() => {
+                                  const p = scopePaintRef.current;
+                                  if (!p?.active || p.dimension !== 'camera') return;
+                                  setLocalCameraFilter((prev) =>
+                                    p.targetSelected
+                                      ? Array.from(new Set([...prev, cam.name]))
+                                      : prev.filter((n) => n !== cam.name)
+                                  );
+                                  setActivePageIndex(0);
+                                }}
+                                className={`h-7 px-2 flex items-center justify-between gap-2 text-[10.5px] cursor-pointer transition-colors ${
+                                  active
+                                    ? 'bg-amber-500/12 text-white'
+                                    : 'text-neutral-300 hover:bg-[#1B1D21]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className={`w-3 h-3 rounded-[3px] border flex items-center justify-center shrink-0 ${
+                                      active
+                                        ? 'bg-amber-500 border-amber-400 text-neutral-950'
+                                        : 'border-neutral-600 bg-transparent'
+                                    }`}
+                                  >
+                                    {active && <Check className="w-2 h-2 stroke-[3]" />}
+                                  </span>
+                                  <span className="truncate">{cam.name}</span>
+                                </span>
+                                <span className="text-[10px] text-neutral-500 tabular-nums shrink-0">
+                                  {cam.count}
+                                </span>
+                              </div>
+                            );
+                          })
+                        ))}
+
+                      {ruleDimension === 'rating' &&
+                        (availableRatings.length === 0 ? (
+                          <div className="px-2 py-2 text-[10px] text-neutral-500">
+                            No rated photos
+                          </div>
+                        ) : (
+                          availableRatings.map((item) => {
+                            const active = localRatingFilter.includes(item.rating);
+                            return (
+                              <div
+                                key={item.rating}
+                                role="option"
+                                aria-selected={active}
+                                onPointerDown={(e) => {
+                                  if (e.button !== 0) return;
+                                  e.preventDefault();
+                                  const nextSel = !active;
+                                  scopePaintRef.current = {
+                                    active: true,
+                                    dimension: 'rating',
+                                    targetSelected: nextSel,
+                                  };
+                                  setLocalRatingFilter((prev) =>
+                                    nextSel
+                                      ? Array.from(new Set([...prev, item.rating]))
+                                      : prev.filter((r) => r !== item.rating)
+                                  );
+                                  setActivePageIndex(0);
+                                }}
+                                onPointerEnter={() => {
+                                  const p = scopePaintRef.current;
+                                  if (!p?.active || p.dimension !== 'rating') return;
+                                  setLocalRatingFilter((prev) =>
+                                    p.targetSelected
+                                      ? Array.from(new Set([...prev, item.rating]))
+                                      : prev.filter((r) => r !== item.rating)
+                                  );
+                                  setActivePageIndex(0);
+                                }}
+                                className={`h-7 px-2 flex items-center justify-between gap-2 text-[10.5px] cursor-pointer transition-colors ${
+                                  active
+                                    ? 'bg-amber-500/12 text-white'
+                                    : 'text-neutral-300 hover:bg-[#1B1D21]'
+                                }`}
+                              >
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className={`w-3 h-3 rounded-[3px] border flex items-center justify-center shrink-0 ${
+                                      active
+                                        ? 'bg-amber-500 border-amber-400 text-neutral-950'
+                                        : 'border-neutral-600 bg-transparent'
+                                    }`}
+                                  >
+                                    {active && <Check className="w-2 h-2 stroke-[3]" />}
+                                  </span>
+                                  <span className="truncate">{item.label}</span>
+                                </span>
+                                <span className="text-[10px] text-neutral-500 tabular-nums shrink-0">
+                                  {item.count}
+                                </span>
+                              </div>
+                            );
+                          })
+                        ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Smoothly Expanding Hierarchical Folder Tree (Non-Empty Folders Only, No Files) */}
+              <div
+                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${
+                  scopeMode === 'folder'
+                    ? 'grid-rows-[1fr] opacity-100'
+                    : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div
+                    data-testid="contact-sheet-folder-scope-list"
+                    className="pt-1 space-y-1"
+                  >
+                    <div className="flex items-center justify-between px-0.5 text-[9.5px] text-neutral-500">
+                      <span>
+                        {localFolderFilter.length === 0
+                          ? `All folders (${flatVisibleFolderIds.length})`
+                          : `${localFolderFilter.length} selected`}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLocalFolderFilter(flatVisibleFolderIds);
+                            setActivePageIndex(0);
+                          }}
+                          className="hover:text-neutral-200 cursor-pointer"
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLocalFolderFilter([]);
+                            setActivePageIndex(0);
+                          }}
+                          className="hover:text-neutral-200 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-44 overflow-y-auto rounded-md border border-neutral-800/80 bg-[#141518] py-0.5 select-none">
+                      {folderScopeTree.length === 0 ? (
+                        <div className="px-2 py-2 text-[10px] text-neutral-500">
+                          No folders contain photos
+                        </div>
+                      ) : (
+                        (() => {
+                          const renderFolderNode = (
+                            node: FolderScopeNode,
+                            depth: number
+                          ): React.ReactNode => {
+                            const isExpanded = expandedFolderIds.has(node.source.id);
+                            const hasChildren = node.children.length > 0;
+                            const active = localFolderFilter.includes(node.source.id);
+                            return (
+                              <React.Fragment key={node.source.id}>
+                                <div
+                                  role="treeitem"
+                                  aria-selected={active}
+                                  style={{ paddingLeft: `${6 + depth * 12}px` }}
+                                  onPointerDown={(e) => {
+                                    if (e.button !== 0) return;
+                                    if ((e.target as HTMLElement).closest('[data-folder-chevron]')) {
+                                      return;
+                                    }
+                                    e.preventDefault();
+                                    const nextSel = !active;
+                                    scopePaintRef.current = {
+                                      active: true,
+                                      dimension: 'folder',
+                                      targetSelected: nextSel,
+                                    };
+                                    setLocalFolderFilter((prev) =>
+                                      nextSel
+                                        ? Array.from(new Set([...prev, node.source.id]))
+                                        : prev.filter((id) => id !== node.source.id)
+                                    );
+                                    setActivePageIndex(0);
+                                  }}
+                                  onPointerEnter={() => {
+                                    const p = scopePaintRef.current;
+                                    if (!p?.active || p.dimension !== 'folder') return;
+                                    setLocalFolderFilter((prev) =>
+                                      p.targetSelected
+                                        ? Array.from(new Set([...prev, node.source.id]))
+                                        : prev.filter((id) => id !== node.source.id)
+                                    );
+                                    setActivePageIndex(0);
+                                  }}
+                                  className={`h-7 pr-2 flex items-center justify-between gap-1.5 text-[10.5px] cursor-pointer transition-colors ${
+                                    active
+                                      ? 'bg-amber-500/12 text-white'
+                                      : 'text-neutral-300 hover:bg-[#1B1D21]'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1 min-w-0">
+                                    {hasChildren ? (
+                                      <button
+                                        type="button"
+                                        data-folder-chevron="true"
+                                        aria-label={isExpanded ? 'Collapse folder' : 'Expand folder'}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setExpandedFolderIds((prev) => {
+                                            const next = new Set(prev);
+                                            if (next.has(node.source.id)) next.delete(node.source.id);
+                                            else next.add(node.source.id);
+                                            return next;
+                                          });
+                                        }}
+                                        className="w-3.5 h-3.5 flex items-center justify-center text-neutral-500 hover:text-neutral-200 cursor-pointer shrink-0"
+                                      >
+                                        {isExpanded ? (
+                                          <ChevronDown className="w-3 h-3" />
+                                        ) : (
+                                          <ChevronRight className="w-3 h-3" />
+                                        )}
+                                      </button>
+                                    ) : (
+                                      <span className="w-3.5 shrink-0" />
+                                    )}
+                                    <Folder className="w-3 h-3 text-neutral-400 shrink-0" />
+                                    <span className="truncate">{node.source.name}</span>
+                                  </span>
+                                  <span className="text-[10px] text-neutral-500 tabular-nums shrink-0">
+                                    {node.totalCount}
+                                  </span>
+                                </div>
+                                {hasChildren &&
+                                  isExpanded &&
+                                  node.children.map((ch) => renderFolderNode(ch, depth + 1))}
+                              </React.Fragment>
+                            );
+                          };
+                          return folderScopeTree.map((root) => renderFolderNode(root, 0));
+                        })()
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Canvas Aspect Ratio */}
@@ -2961,7 +3569,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                 type="button"
                 data-testid="output-dir-picker-btn"
                 onClick={handleChooseOutputFolder}
-                title="Select export output directory"
+                title="Select or change export output directory"
                 className="w-full h-8 px-2.5 rounded-md bg-[#141518] hover:bg-[#1B1D21] border border-neutral-800 hover:border-neutral-700 flex items-center justify-between gap-2 text-[11px] transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2 min-w-0">
@@ -2970,17 +3578,32 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                     data-testid="output-dir-path-label"
                     className="font-medium text-neutral-200 truncate"
                   >
-                    {activeDir
+                    {nativeOutputDir
+                      ? nativeOutputDir
+                      : activeDir
                       ? `${activeDir.name}/`
                       : usingDownloadsFallback
                       ? 'Downloads/'
                       : 'Choose folder...'}
                   </span>
                 </span>
-                <span className="text-[10.5px] font-medium text-amber-400 shrink-0">
-                  Change
+                <span className="text-[10px] font-medium text-amber-400 shrink-0 whitespace-nowrap">
+                  Change Folder
                 </span>
               </button>
+
+              <label className="flex items-center justify-between gap-2 px-0.5 pt-0.5 cursor-pointer select-none">
+                <span className="text-[10.5px] text-neutral-300 leading-tight">
+                  Save in folder per scope
+                </span>
+                <input
+                  type="checkbox"
+                  data-testid="contact-sheet-save-subfolders-toggle"
+                  checked={saveInSubfolders}
+                  onChange={(e) => setSaveInSubfolders(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-amber-500 rounded cursor-pointer shrink-0"
+                />
+              </label>
 
               {outputDirNotice && (
                 <div
@@ -3182,12 +3805,34 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                     <ChevronLeft className="w-4 h-4" />
                   </button>
 
+                  {sheetZoom > 1 && (
+                    <button
+                      type="button"
+                      data-testid="contact-sheet-zoom-reset-btn"
+                      onClick={() => {
+                        setSheetZoom(1);
+                        setSheetPan({ x: 0, y: 0 });
+                      }}
+                      title="Reset sheet zoom (double-click canvas)"
+                      className="absolute top-2 right-12 z-20 h-6 px-2 rounded bg-[#141518]/90 hover:bg-[#1B1D21] border border-neutral-700 text-[10.5px] font-medium text-amber-300 tabular-nums cursor-pointer"
+                    >
+                      {Math.round(sheetZoom * 100)}% ×
+                    </button>
+                  )}
+
                   <div
                     style={{
                       width: `${fittedStageSize.width}px`,
                       height: `${fittedStageSize.height}px`,
+                      transform:
+                        sheetZoom > 1
+                          ? `translate3d(${sheetPan.x}px, ${sheetPan.y}px, 0) scale(${sheetZoom})`
+                          : undefined,
+                      transformOrigin: 'center center',
                     }}
-                    className={`relative flex items-center justify-center max-w-full max-h-full shrink-0 transition-all duration-200 ease-out ${
+                    className={`relative flex items-center justify-center max-w-full max-h-full shrink-0 ${
+                      isPanningSheet ? '' : 'transition-all duration-200 ease-out'
+                    } ${
                       slideTransitionDir === 'next'
                         ? 'translate-x-1.5 opacity-90'
                         : slideTransitionDir === 'prev'
@@ -3207,9 +3852,11 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                       className={`w-full h-full rounded border border-neutral-800 shadow-2xl bg-[#000000] block ${
                         shiftDragState
                           ? 'cursor-move'
-                          : isDraggingCell
+                          : isPanningSheet || isDraggingCell
                           ? 'cursor-grabbing'
-                          : 'cursor-grab'
+                          : sheetZoom > 1
+                          ? 'cursor-grab'
+                          : 'cursor-default'
                       }`}
                     />
 
@@ -3400,7 +4047,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                       data-testid="contact-sheet-no-cell-selected"
                       className="text-[11px] text-neutral-500 py-1"
                     >
-                      No cell selected — click a photo to adjust zoom or rotate
+                      Wheel zooms sheet • Shift+Wheel zooms cell • Drag pans when zoomed
                     </span>
                   )}
                 </div>
@@ -3547,15 +4194,46 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                         </div>
                       </button>
 
-                      {/* Top-right checkbox toggle (Shift+Click range select) */}
+                      {/* Top-right checkbox toggle (Shift+Click range, or drag-sweep across checkboxes) */}
                       <button
                         type="button"
                         role="checkbox"
                         aria-checked={isSelectedForExport}
                         aria-label={`Select sheet ${idx + 1} (${pg.outputFilename}) for export`}
                         data-testid={`slide-export-checkbox-${idx}`}
-                        title="Toggle sheet export (Shift+Click for range)"
-                        onClick={(e) => handleToggleSlideExport(idx, e.shiftKey, e)}
+                        title="Toggle sheet export (Shift+Click range, drag to sweep)"
+                        onPointerDown={(e) => {
+                          if (e.button !== 0 || e.shiftKey) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const targetChecked = !isSelectedForExport;
+                          slideSweepRef.current = { active: true, targetChecked };
+                          setSelectedSlideKeys((prev) => {
+                            const next = new Set(prev);
+                            if (targetChecked) next.add(pg.slideKey);
+                            else next.delete(pg.slideKey);
+                            return next;
+                          });
+                          setSlideSelectAnchorIdx(idx);
+                        }}
+                        onPointerEnter={() => {
+                          const sweep = slideSweepRef.current;
+                          if (!sweep?.active) return;
+                          setSelectedSlideKeys((prev) => {
+                            const next = new Set(prev);
+                            if (sweep.targetChecked) next.add(pg.slideKey);
+                            else next.delete(pg.slideKey);
+                            return next;
+                          });
+                        }}
+                        onClick={(e) => {
+                          if (e.shiftKey) {
+                            handleToggleSlideExport(idx, true, e);
+                          } else {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }
+                        }}
                         className="absolute top-1.5 right-1.5 p-0.5 cursor-pointer"
                       >
                         <span
@@ -3592,7 +4270,9 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
             <FolderOpen className="w-3.5 h-3.5 shrink-0 text-neutral-400" />
             <span className="truncate">
               Target Folder:{' '}
-              {activeDir
+              {nativeOutputDir
+                ? nativeOutputDir
+                : activeDir
                 ? `${activeDir.name}/`
                 : usingDownloadsFallback
                 ? 'Downloads/'

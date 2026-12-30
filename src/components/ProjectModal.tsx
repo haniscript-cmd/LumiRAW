@@ -64,6 +64,7 @@ interface ProjectModalProps {
   onToggleSource?: (sourceId: string) => void;
   onRemoveSource?: (sourceId: string) => void;
   defaultProjectsDir?: string;
+  defaultColor?: string;
 }
 
 type EditTab = 'general' | 'sources';
@@ -82,11 +83,13 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
   onToggleSource,
   onRemoveSource,
   defaultProjectsDir = '',
+  defaultColor,
 }) => {
+  const initialAccent = defaultColor || CATEGORY_COLOR_PALETTE[0];
   const [activeTab, setActiveTab] = useState<EditTab>('general');
   const [name, setName] = useState(defaultName);
   const [description, setDescription] = useState('');
-  const [color, setColor] = useState<string>(CATEGORY_COLOR_PALETTE[0]);
+  const [color, setColor] = useState<string>(initialAccent);
   const [icon, setIcon] = useState<string>('camera');
   const [sourceDir, setSourceDir] = useState('');
   const [saveDir, setSaveDir] = useState('');
@@ -98,7 +101,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
     if (mode === 'edit' && project) {
       setName(project.name || '');
       setDescription(project.description || '');
-      setColor(project.color || CATEGORY_COLOR_PALETTE[0]);
+      setColor(project.color || initialAccent);
       setIcon(project.icon || 'folder');
       setSourceDir('');
       setSaveDir(project.saveDir || '');
@@ -106,13 +109,13 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
     } else {
       setName(defaultName);
       setDescription('');
-      setColor(CATEGORY_COLOR_PALETTE[0]);
+      setColor(initialAccent);
       setIcon('camera');
       setSourceDir('');
       setSaveDir('');
       setSaveDirEditedManually(false);
     }
-  }, [open, mode, project, defaultName]);
+  }, [open, mode, project, defaultName, initialAccent]);
 
   if (!open) return null;
 

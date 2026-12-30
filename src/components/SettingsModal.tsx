@@ -1003,7 +1003,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={(v) => onUpdateSettings({ promptSubfolderDiscovery: v })}
                   />
                   <ToggleRow
-                    label="Open details dialog on new project"
+                    label="Open Project Details modal when creating a new project"
                     description="Show the project name & folder dialog when clicking New Project. When off, creates and switches straight to the new tab (edit anytime from the tab)."
                     checked={Boolean(settings.promptNewProjectModal)}
                     onChange={(v) => onUpdateSettings({ promptNewProjectModal: v })}

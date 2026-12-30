@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -6,14 +6,15 @@ import {
   ChevronRight,
   Folder,
   FolderOpen,
+  Minus,
   Play,
+  Plus,
   SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
 import type { Category, PhotoAsset, ProjectSource } from '../types/studio';
 import {
-  buildAbsoluteDestinationPath,
   buildExportExecutionPlan,
   DEFAULT_EXPORT_ORGANIZE_CONFIG,
   EXPORT_RULE_OPTIONS,
@@ -23,8 +24,6 @@ import {
   ExportResizePreset,
   ExportRuleField,
   ExportSourceScope,
-  getResizeMaxLongEdge,
-  isDestinationInsideProjectSources,
   loadLastExportDir,
   MovedPhotoPathUpdate,
   RENAME_TOKEN_PILLS,
@@ -32,16 +31,21 @@ import {
   resolveScopedPhotos,
   saveLastExportDir,
 } from '../utils/exportOrganizeEngine';
-import { processRawBlobToJpeg } from '../utils/rawConverter';
 import {
   getLumiNative,
   isElectronEnvironment,
-  logDiskPathFailure,
-  resolvePhotoDiskPath,
   tryStartElectronNativeDrag,
 } from '../utils/nativeBridge';
 import { getSourceRootPath, normalizeRelativePath } from '../utils/pathRehydration';
-import { createZipArchiveBlob, ZipEntryInput } from '../utils/zipBuilder';
+import {
+  getBackgroundJobsSnapshot,
+  subscribeBackgroundJobs,
+} from '../utils/backgroundJobs';
+import {
+  cancelActiveExportJob,
+  getLastExportResultSummary,
+  startPersistentExportJob,
+} from '../utils/backgroundJobRunners';
 
 export interface ExportedFileRecord {
   absPath: string;
@@ -66,6 +70,8 @@ export interface ExportOrganizeCompletionInfo {
 }
 
 interface ExportOrganizeViewProps {
+  projectId?: string;
+  projectName?: string;
   photos: PhotoAsset[];
   filteredPhotos: PhotoAsset[];
   selectedPhotoIds: Set<string>;
@@ -76,6 +82,7 @@ interface ExportOrganizeViewProps {
   initialScope?: ExportSourceScope;
   initialFolderId?: string;
   initialScopedPhotoIds?: string[] | null;
+  onClearScopedPhotoIds?: () => void;
   lastExportDirHandle?: any;
   onRememberExportDirHandle?: (handle: any) => void;
   onMovePathsUpdated?: (updates: MovedPhotoPathUpdate[]) => void;
@@ -84,81 +91,66 @@ interface ExportOrganizeViewProps {
   notifyStatus?: (msg: string) => void;
 }
 
-async function resizeJpegBlobIfNeeded(blob: Blob, maxLongEdge: number | null, qualityPct: number): Promise<Blob> {
-  if (!maxLongEdge || typeof createImageBitmap !== 'function') return blob;
-  const bitmap = await createImageBitmap(blob);
-  const w = bitmap.width;
-  const h = bitmap.height;
-  const longest = Math.max(w, h);
-  if (longest <= maxLongEdge) {
-    bitmap.close();
-    return blob;
-  }
-  const scale = maxLongEdge / longest;
-  const targetW = Math.max(1, Math.round(w * scale));
-  const targetH = Math.max(1, Math.round(h * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = targetW;
-  canvas.height = targetH;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    bitmap.close();
-    return blob;
-  }
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bitmap, 0, 0, targetW, targetH);
-  bitmap.close();
-  const q = Math.max(0.6, Math.min(1.0, qualityPct / 100));
-  return await new Promise<Blob>((resolve) => {
-    canvas.toBlob((out) => resolve(out || blob), 'image/jpeg', q);
-  });
-}
-
-function qualityPctToLevel(pct: number): number {
-  const clamped = Math.max(60, Math.min(100, pct));
-  return Math.max(1, Math.min(12, Math.round(((clamped - 60) / 40) * 11) + 1));
-}
-
-async function ensureSubdirHandle(rootHandle: any, relativeFolder: string): Promise<any> {
-  const clean = normalizeRelativePath(relativeFolder);
-  if (!clean) return rootHandle;
-  let curr = rootHandle;
-  for (const part of clean.split('/').filter(Boolean)) {
-    curr = await curr.getDirectoryHandle(part, { create: true });
-  }
-  return curr;
-}
-
 const TreeNodeRow: React.FC<{
   node: ExportPreviewTreeNode;
   depth: number;
   expandedPaths: Set<string>;
   onToggle: (path: string) => void;
-}> = ({ node, depth, expandedPaths, onToggle }) => {
+  onToggleExclude: (path: string) => void;
+}> = ({ node, depth, expandedPaths, onToggle, onToggleExclude }) => {
   const isExpanded = expandedPaths.has(node.path);
   const hasChildren = node.children.length > 0 || node.sampleFiles.length > 0;
+  const isExcluded = Boolean(node.excluded);
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => hasChildren && onToggle(node.path)}
+    <div className={isExcluded ? 'opacity-50' : ''}>
+      <div
         style={{ paddingLeft: `${8 + depth * 14}px` }}
-        className="w-full flex items-center gap-1.5 py-1.5 pr-2 rounded-md text-left hover:bg-[var(--st-bg-hover)] transition-colors cursor-pointer"
+        className="w-full flex items-center gap-1 pr-1.5 rounded-md hover:bg-[var(--st-bg-hover)] transition-colors"
       >
-        <ChevronRight
-          className={`w-3.5 h-3.5 shrink-0 text-[var(--st-text-muted)] st-chevron ${hasChildren ? 'opacity-100' : 'opacity-0'}`}
-          data-open={isExpanded ? 'true' : 'false'}
-        />
-        <Folder className="w-3.5 h-3.5 shrink-0 text-[var(--st-accent)]" />
-        <span className="text-xs font-medium text-[var(--st-text)] truncate flex-1">
-          {node.name}
-        </span>
-        <span className="font-mono text-[11px] tabular-nums text-[var(--st-text-muted)] shrink-0">
-          {node.count}
-        </span>
-      </button>
-      {isExpanded && (
+        <button
+          type="button"
+          onClick={() => hasChildren && onToggle(node.path)}
+          className="flex-1 min-w-0 flex items-center gap-1.5 py-1.5 text-left cursor-pointer"
+        >
+          <ChevronRight
+            className={`w-3.5 h-3.5 shrink-0 text-[var(--st-text-muted)] st-chevron ${hasChildren ? 'opacity-100' : 'opacity-0'}`}
+            data-open={isExpanded ? 'true' : 'false'}
+          />
+          <Folder
+            className={`w-3.5 h-3.5 shrink-0 ${
+              isExcluded ? 'text-[var(--st-text-muted)]' : 'text-[var(--st-accent)]'
+            }`}
+          />
+          <span
+            className={`text-xs font-medium truncate flex-1 ${
+              isExcluded ? 'text-[var(--st-text-muted)] line-through' : 'text-[var(--st-text)]'
+            }`}
+          >
+            {node.name}
+          </span>
+          <span className="font-mono text-[11px] tabular-nums text-[var(--st-text-muted)] shrink-0">
+            {node.count}
+          </span>
+        </button>
+        <button
+          type="button"
+          data-testid={`export-folder-toggle-${node.path || 'root'}`}
+          title={isExcluded ? `Include ${node.name} in export` : `Exclude ${node.name} from export`}
+          aria-label={isExcluded ? `Restore ${node.name}` : `Exclude ${node.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleExclude(node.path);
+          }}
+          className={`w-5 h-5 shrink-0 rounded border flex items-center justify-center transition-colors cursor-pointer ${
+            isExcluded
+              ? 'border-[var(--st-accent)]/50 bg-[var(--st-accent)]/15 text-[var(--st-accent)] hover:bg-[var(--st-accent)]/25'
+              : 'border-[var(--st-border)] bg-[var(--st-bg-app)] text-[var(--st-text-muted)] hover:text-rose-300 hover:border-rose-500/50'
+          }`}
+        >
+          {isExcluded ? <Plus className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+        </button>
+      </div>
+      {isExpanded && !isExcluded && (
         <div>
           {node.children.map((child) => (
             <TreeNodeRow
@@ -167,6 +159,7 @@ const TreeNodeRow: React.FC<{
               depth={depth + 1}
               expandedPaths={expandedPaths}
               onToggle={onToggle}
+              onToggleExclude={onToggleExclude}
             />
           ))}
           {node.sampleFiles.map((sample) => (
@@ -193,6 +186,8 @@ const TreeNodeRow: React.FC<{
 };
 
 export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
+  projectId,
+  projectName,
   photos,
   filteredPhotos,
   selectedPhotoIds,
@@ -203,6 +198,7 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
   initialScope,
   initialFolderId,
   initialScopedPhotoIds,
+  onClearScopedPhotoIds,
   lastExportDirHandle,
   onRememberExportDirHandle,
   onMovePathsUpdated,
@@ -236,7 +232,7 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
     }
   }, [initialOutputFormat]);
 
-  // Sync explicit folder/scope when navigated via folder context menu ("Export to Disk...")
+  // Sync explicit folder/scope/dragged-selection when navigated via drag or folder context menu
   useEffect(() => {
     if (initialFolderId) {
       setConfig((prev) => ({
@@ -244,31 +240,68 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
         sourceScope: 'folder',
         scopeFolderId: initialFolderId,
       }));
+    } else if (initialScopedPhotoIds && initialScopedPhotoIds.length > 0) {
+      setConfig((prev) => ({
+        ...prev,
+        sourceScope: 'selected',
+      }));
     } else if (initialScope) {
       setConfig((prev) => ({
         ...prev,
         sourceScope: initialScope,
       }));
     }
-  }, [initialScope, initialFolderId]);
+  }, [initialScope, initialFolderId, initialScopedPhotoIds]);
+
+  const projectSourceRootPath = useMemo(() => {
+    for (const s of projectSources) {
+      if (s.kind !== 'folder') continue;
+      const root = getSourceRootPath(s, projectSources);
+      if (root) return root;
+    }
+    return '';
+  }, [projectSources]);
 
   const [browserDirHandle, setBrowserDirHandle] = useState<any>(lastExportDirHandle || null);
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set(['']));
-  const [isRunning, setIsRunning] = useState(false);
-  const [progress, setProgress] = useState<{
-    done: number;
-    total: number;
-    currentFile: string;
-  } | null>(null);
-  const [summary, setSummary] = useState<{
-    written: number;
-    moved: number;
-    errors: number;
-    cancelled: boolean;
-    destinationLabel: string;
-    message?: string;
-  } | null>(null);
-  const cancelRequestedRef = useRef(false);
+  const jobsSnapshot = useSyncExternalStore(
+    subscribeBackgroundJobs,
+    getBackgroundJobsSnapshot,
+    getBackgroundJobsSnapshot
+  );
+  const activeExportJob = jobsSnapshot.runningByKind.export;
+  const latestExportJob = jobsSnapshot.latestByKind.export;
+  const isRunning = Boolean(activeExportJob);
+  const progress = activeExportJob
+    ? {
+        done: activeExportJob.done,
+        total: activeExportJob.total,
+        currentFile: activeExportJob.currentFile || '',
+      }
+    : null;
+  const lastSummary = getLastExportResultSummary();
+  const summary =
+    !isRunning && latestExportJob && latestExportJob.status !== 'running'
+      ? lastSummary && lastSummary.jobId === latestExportJob.id
+        ? {
+            written: lastSummary.written,
+            moved: lastSummary.moved,
+            errors: lastSummary.errors,
+            cancelled: lastSummary.cancelled,
+            destinationLabel: lastSummary.destinationLabel,
+            message: lastSummary.message,
+          }
+        : {
+            written: latestExportJob.writtenCount ?? latestExportJob.done,
+            moved: latestExportJob.movedCount ?? 0,
+            errors: latestExportJob.errorCount ?? 0,
+            cancelled: latestExportJob.status === 'cancelled',
+            destinationLabel: latestExportJob.outputDir || latestExportJob.savedPathLabel || 'ZIP download',
+            message:
+              latestExportJob.message ||
+              `Exported ${latestExportJob.writtenCount ?? latestExportJob.done} file(s).`,
+          }
+      : null;
 
   const effectiveSelectedSet = useMemo(() => {
     if (initialScopedPhotoIds && initialScopedPhotoIds.length > 0) {
@@ -353,7 +386,9 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
   const handleBrowseDestination = useCallback(async () => {
     const native = getLumiNative();
     if (native?.fs?.pickDirectory) {
-      const picked = await native.fs.pickDirectory(config.destinationDir || undefined);
+      const picked = await native.fs.pickDirectory(
+        config.destinationDir || projectSourceRootPath || undefined
+      );
       if (picked) {
         setConfig((prev) => ({ ...prev, destinationDir: picked }));
         if (rememberExportDirectories) saveLastExportDir(picked);
@@ -375,7 +410,7 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
       return;
     }
     notifyStatus?.('In browser mode, leaving Destination blank exports a downloadable ZIP archive.');
-  }, [config.destinationDir, rememberExportDirectories, onRememberExportDirHandle, notifyStatus]);
+  }, [config.destinationDir, projectSourceRootPath, rememberExportDirectories, onRememberExportDirHandle, notifyStatus]);
 
   const handleToggleTreeNode = useCallback((path: string) => {
     setExpandedPaths((prev) => {
@@ -383,6 +418,20 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
       if (next.has(path)) next.delete(path);
       else next.add(path);
       return next;
+    });
+  }, []);
+
+  const handleToggleExcludeFolder = useCallback((folderPath: string) => {
+    const clean = normalizeRelativePath(folderPath);
+    setConfig((prev) => {
+      const current = prev.excludedFolders || [];
+      const exists = current.some((p) => p.toLowerCase() === clean.toLowerCase());
+      return {
+        ...prev,
+        excludedFolders: exists
+          ? current.filter((p) => p.toLowerCase() !== clean.toLowerCase())
+          : [...current, clean],
+      };
     });
   }, []);
 
@@ -395,7 +444,7 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
   }, []);
 
   const handleCancelRun = useCallback(() => {
-    cancelRequestedRef.current = true;
+    cancelActiveExportJob();
   }, []);
 
   const handleRunExport = useCallback(async () => {
@@ -404,255 +453,34 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
 
     let destDir = config.destinationDir.trim();
     if (native && !destDir) {
-      const picked = await native.fs.pickDirectory();
+      const picked = await native.fs.pickDirectory(projectSourceRootPath || undefined);
       if (!picked) return;
       destDir = picked;
       setConfig((prev) => ({ ...prev, destinationDir: picked }));
       if (rememberExportDirectories) saveLastExportDir(picked);
     }
 
-    setIsRunning(true);
-    setSummary(null);
-    cancelRequestedRef.current = false;
-    setProgress({ done: 0, total: plan.totalFiles, currentFile: plan.operations[0]?.outputFilename || '' });
-
-    let written = 0;
-    let moved = 0;
-    let errors = 0;
-    const movedUpdates: MovedPhotoPathUpdate[] = [];
-    const exportedRecords: ExportedFileRecord[] = [];
-    const createdFolderNames = new Set<string>(plan.createdFolders);
-    const zipEntries: ZipEntryInput[] = [];
-    const resizeLongEdge = getResizeMaxLongEdge(config);
-    const qLevel = qualityPctToLevel(config.jpegQuality);
-
-    try {
-      for (let i = 0; i < plan.operations.length; i++) {
-        if (cancelRequestedRef.current) break;
-        const op = plan.operations[i];
-        setProgress({ done: i, total: plan.totalFiles, currentFile: op.outputFilename });
-
-        const photo = op.photo;
-        const sourceRoot = photo.sourceId
-          ? getSourceRootPath(
-              projectSources.find((s) => s.id === photo.sourceId),
-              projectSources
-            )
-          : '';
-
-        try {
-          if (native) {
-            const { absPath, relToSource } = buildAbsoluteDestinationPath(
-              destDir,
-              op.relativeFolder,
-              op.outputFilename,
-              sourceRoot
-            );
-
-            if (op.kind === 'copy_original' || op.kind === 'move_original') {
-              const prefer = op.sourceFilename === photo.jpgFilename ? 'jpg' : 'raw';
-              const srcDiskPath =
-                resolvePhotoDiskPath(photo, prefer, projectSources) ||
-                resolvePhotoDiskPath(photo, 'any', projectSources);
-              if (!srcDiskPath) {
-                logDiskPathFailure(
-                  'Export & Organize',
-                  photo,
-                  projectSources,
-                  srcDiskPath,
-                  'missing source disk path'
-                );
-                errors++;
-                continue;
-              }
-              if (op.kind === 'move_original') {
-                const res = await native.fs.moveFile(srcDiskPath, absPath);
-                if (res.ok) {
-                  written++;
-                  moved++;
-                  const finalPath = res.path || absPath;
-                  movedUpdates.push({
-                    photoId: photo.id,
-                    newFilePath: finalPath,
-                    ...(prefer === 'raw' ? { newNefPath: finalPath } : { newJpgPath: finalPath }),
-                    ...(relToSource ? { newRelativePath: relToSource } : {}),
-                  });
-                  exportedRecords.push({
-                    absPath: finalPath,
-                    relativeFolder: op.relativeFolder,
-                    relativeOutputPath: op.relativeOutputPath,
-                    outputFilename: op.outputFilename,
-                    format: prefer === 'jpg' ? 'JPG' : 'RAW',
-                    size: photo.fileSize || 0,
-                    lastModified: Date.now(),
-                    sourcePhoto: photo,
-                    kind: op.kind,
-                  });
-                } else {
-                  errors++;
-                }
-              } else {
-                const res = await native.fs.copyFile(srcDiskPath, absPath);
-                if (res.ok) {
-                  written++;
-                  exportedRecords.push({
-                    absPath: res.path || absPath,
-                    relativeFolder: op.relativeFolder,
-                    relativeOutputPath: op.relativeOutputPath,
-                    outputFilename: op.outputFilename,
-                    format: prefer === 'jpg' ? 'JPG' : 'RAW',
-                    size: photo.fileSize || 0,
-                    lastModified: Date.now(),
-                    sourcePhoto: photo,
-                    kind: op.kind,
-                  });
-                } else errors++;
-              }
-            } else {
-              // Convert to JPEG
-              let sourceBlob: Blob | undefined = photo.nefFile || photo.jpgFile || photo.fullBlob;
-              if (!sourceBlob) {
-                const srcDiskPath =
-                  resolvePhotoDiskPath(photo, 'raw', projectSources) ||
-                  resolvePhotoDiskPath(photo, 'any', projectSources);
-                if (!srcDiskPath) {
-                  logDiskPathFailure(
-                    'Export & Organize (JPEG)',
-                    photo,
-                    projectSources,
-                    srcDiskPath,
-                    'missing source disk path for conversion'
-                  );
-                  errors++;
-                  continue;
-                }
-                const buf = await native.fs.readFile(srcDiskPath);
-                sourceBlob = new Blob([buf]);
-              }
-              const converted = await processRawBlobToJpeg(sourceBlob, 'embedded_auto', qLevel);
-              const finalBlob = await resizeJpegBlobIfNeeded(converted.blob, resizeLongEdge, config.jpegQuality);
-              const outBytes = new Uint8Array(await finalBlob.arrayBuffer());
-              const res = await native.fs.writeFile(absPath, outBytes);
-              if (res.ok) {
-                written++;
-                exportedRecords.push({
-                  absPath: res.path || absPath,
-                  relativeFolder: op.relativeFolder,
-                  relativeOutputPath: op.relativeOutputPath,
-                  outputFilename: op.outputFilename,
-                  format: 'JPG',
-                  size: outBytes.byteLength,
-                  lastModified: Date.now(),
-                  sourcePhoto: photo,
-                  kind: op.kind,
-                });
-              } else errors++;
-            }
-          } else {
-            // Browser mode: write into picked DirectoryHandle or collect for ZIP download
-            let outBlob: Blob | null = null;
-            if (op.kind === 'convert_jpeg') {
-              const sourceBlob = photo.nefFile || photo.jpgFile || photo.fullBlob || photo.thumbBlob;
-              if (!sourceBlob) {
-                errors++;
-                continue;
-              }
-              const converted = await processRawBlobToJpeg(sourceBlob, 'embedded_auto', qLevel);
-              outBlob = await resizeJpegBlobIfNeeded(converted.blob, resizeLongEdge, config.jpegQuality);
-            } else {
-              const targetFile =
-                op.sourceFilename === photo.jpgFilename
-                  ? photo.jpgFile || photo.fullBlob || photo.thumbBlob
-                  : photo.nefFile || photo.jpgFile || photo.fullBlob || photo.thumbBlob;
-              outBlob = targetFile || null;
-            }
-
-            if (!outBlob) {
-              errors++;
-              continue;
-            }
-
-            if (browserDirHandle && typeof browserDirHandle.getDirectoryHandle === 'function') {
-              const folderHandle = await ensureSubdirHandle(browserDirHandle, op.relativeFolder);
-              const fileHandle = await folderHandle.getFileHandle(op.outputFilename, { create: true });
-              const writable = await fileHandle.createWritable();
-              await writable.write(outBlob);
-              await writable.close();
-              written++;
-            } else {
-              const bytes = new Uint8Array(await outBlob.arrayBuffer());
-              zipEntries.push({
-                name: normalizeRelativePath(op.relativeOutputPath),
-                content: bytes,
-              });
-              written++;
-            }
-          }
-        } catch {
-          errors++;
-        }
-      }
-
-      if (!native && !browserDirHandle && zipEntries.length > 0 && !cancelRequestedRef.current) {
-        const zipBlob = createZipArchiveBlob(zipEntries);
-        const url = URL.createObjectURL(zipBlob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `lumiraw_export_${new Date().toISOString().slice(0, 10)}.zip`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      }
-
-      const insideProjectSource = native && destDir
-        ? isDestinationInsideProjectSources(destDir, projectSources)
-        : null;
-
-      if (movedUpdates.length > 0) {
-        onMovePathsUpdated?.(movedUpdates);
-      }
-
-      const cancelled = cancelRequestedRef.current;
-      const destLabel = native
-        ? destDir
-        : browserDirHandle?.name || 'ZIP download';
-
-      setSummary({
-        written,
-        moved,
-        errors,
-        cancelled,
-        destinationLabel: destLabel,
-        message: cancelled
-          ? `Stopped after ${written} file${written === 1 ? '' : 's'}.`
-          : `Exported ${written} file${written === 1 ? '' : 's'}${moved > 0 ? ` (${moved} moved)` : ''}${errors > 0 ? ` · ${errors} failed` : ''}.`,
-      });
-
-      if (!cancelled) {
-        if (rememberExportDirectories && native && destDir) {
-          saveLastExportDir(destDir);
-        }
-        onCompleted?.({
-          createdFolderNames: Array.from(createdFolderNames),
-          writtenCount: written,
-          movedCount: moved,
-          errorCount: errors,
-          destinationDir: destLabel,
-          insideProjectSource,
-          exportedRecords,
-        });
-        notifyStatus?.(`Export & Organize complete: ${written} file(s) written.`);
-      }
-    } finally {
-      setIsRunning(false);
-      setProgress(null);
-    }
+    startPersistentExportJob({
+      projectId,
+      projectName,
+      plan,
+      config,
+      destDir,
+      projectSources,
+      browserDirHandle,
+      rememberExportDirectories,
+      onMovePathsUpdated,
+      onCompleted,
+      notifyStatus,
+    });
   }, [
     isRunning,
+    projectId,
+    projectName,
     plan,
     config,
     projectSources,
+    projectSourceRootPath,
     browserDirHandle,
     rememberExportDirectories,
     onMovePathsUpdated,
@@ -760,6 +588,28 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
               <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--st-text-muted)]">
                 Source &amp; Destination
               </h2>
+              {initialScopedPhotoIds && initialScopedPhotoIds.length > 0 && (
+                <div
+                  data-testid="export-dragged-scope-badge"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-medium text-emerald-200"
+                >
+                  <span>Dragged Selection ({initialScopedPhotoIds.length})</span>
+                  {onClearScopedPhotoIds && (
+                    <button
+                      type="button"
+                      data-testid="export-clear-dragged-scope-btn"
+                      onClick={() => {
+                        onClearScopedPhotoIds();
+                        setConfig((prev) => ({ ...prev, sourceScope: 'all' }));
+                      }}
+                      className="text-emerald-300 hover:text-white inline-flex items-center cursor-pointer"
+                      title="Clear dragged selection and return to All Project Photos"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              )}
             </header>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1034,11 +884,19 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                   {hasTagRule && (
-                    <label className="block space-y-1.5">
-                      <span className="text-xs font-medium text-[var(--st-text)]">Multi-Tag Handling</span>
+                    <div className="space-y-1.5">
+                      <div className="h-5 flex items-center">
+                        <label
+                          htmlFor="export-multi-tag-mode"
+                          className="text-xs font-medium text-[var(--st-text)]"
+                        >
+                          Multi-Tag Handling
+                        </label>
+                      </div>
                       <select
+                        id="export-multi-tag-mode"
                         value={config.multiTagMode}
                         onChange={(e) =>
                           setConfig((prev) => ({
@@ -1051,21 +909,69 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
                         <option value="primary">Use Primary / First Tag</option>
                         <option value="each">Copy into Each Matching Tag Folder</option>
                       </select>
-                    </label>
+                    </div>
                   )}
 
-                  <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-[var(--st-text)]">Untagged Fallback Folder</span>
-                    <input
-                      type="text"
-                      value={config.untaggedFolderName}
-                      onChange={(e) =>
-                        setConfig((prev) => ({ ...prev, untaggedFolderName: e.target.value }))
-                      }
-                      placeholder="Untagged"
-                      className="w-full h-9 px-3 rounded-lg border border-[var(--st-border)] bg-[var(--st-bg-app)] text-xs text-[var(--st-text)] focus:outline-none focus:border-[var(--st-accent)]"
-                    />
-                  </label>
+                  <div className="space-y-1.5">
+                    <div className="h-5 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="export-untagged-folder-name"
+                        className="text-xs font-medium text-[var(--st-text)]"
+                      >
+                        Untagged Photos
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] leading-none text-[var(--st-text-muted)] cursor-pointer select-none whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          data-testid="export-include-untagged-toggle"
+                          checked={config.includeUntagged}
+                          onChange={(e) =>
+                            setConfig((prev) => ({ ...prev, includeUntagged: e.target.checked }))
+                          }
+                          className="w-3.5 h-3.5 m-0 accent-[var(--st-accent)] rounded cursor-pointer shrink-0"
+                        />
+                        <span>Include</span>
+                      </label>
+                    </div>
+
+                    {config.includeUntagged && !config.untaggedInRoot ? (
+                      <input
+                        id="export-untagged-folder-name"
+                        type="text"
+                        value={config.untaggedFolderName}
+                        onChange={(e) =>
+                          setConfig((prev) => ({ ...prev, untaggedFolderName: e.target.value }))
+                        }
+                        placeholder="Untagged"
+                        className="w-full h-9 px-3 rounded-lg border border-[var(--st-border)] bg-[var(--st-bg-app)] text-xs text-[var(--st-text)] focus:outline-none focus:border-[var(--st-accent)]"
+                      />
+                    ) : (
+                      <div
+                        className="w-full h-9 px-3 rounded-lg border border-[var(--st-border)] bg-[var(--st-bg-app)]/60 flex items-center text-xs text-[var(--st-text-muted)] select-none"
+                      >
+                        {!config.includeUntagged
+                          ? 'Skipped during export'
+                          : 'Saved in project root (no subfolder)'}
+                      </div>
+                    )}
+
+                    {config.includeUntagged && (
+                      <div className="h-5 flex items-center justify-end">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] leading-none text-[var(--st-text-muted)] cursor-pointer select-none whitespace-nowrap">
+                          <input
+                            type="checkbox"
+                            data-testid="export-untagged-root-toggle"
+                            checked={config.untaggedInRoot}
+                            onChange={(e) =>
+                              setConfig((prev) => ({ ...prev, untaggedInRoot: e.target.checked }))
+                            }
+                            className="w-3.5 h-3.5 m-0 accent-[var(--st-accent)] rounded cursor-pointer shrink-0"
+                          />
+                          <span>Save in Project Root</span>
+                        </label>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -1302,6 +1208,7 @@ export const ExportOrganizeView: React.FC<ExportOrganizeViewProps> = ({
                   depth={0}
                   expandedPaths={expandedPaths}
                   onToggle={handleToggleTreeNode}
+                  onToggleExclude={handleToggleExcludeFolder}
                 />
               ))
             )}

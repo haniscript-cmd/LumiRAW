@@ -457,6 +457,22 @@ export function resolveThemeColors(
 }
 
 /**
+ * Returns the primary accent hex color for the currently active theme (preset or custom).
+ */
+export function getActiveThemeAccentHex(
+  themeId: string,
+  customThemes: CustomThemeDefinition[] = [],
+  fallback = '#A3E635'
+): string {
+  const resolved = resolveThemeColors(themeId, customThemes);
+  const candidate = (resolved?.primaryHex || '').trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(candidate)) {
+    return candidate.toUpperCase();
+  }
+  return fallback;
+}
+
+/**
  * Formats a theme's primary and secondary hex colors on two separate lines for clipboard copy.
  */
 export function formatThemePairForClipboard(primaryHex: string, secondaryHex: string): string {

@@ -12,6 +12,10 @@ import {
   getRegisteredPhotoBaseDimensions,
   registerPhotoBaseDimensions,
 } from './cullingLogic';
+import {
+  orientationTagToDegrees,
+  readJpegExifOrientationTag,
+} from './imageBaking';
 
 type DrawableSource = HTMLCanvasElement | HTMLImageElement;
 
@@ -127,10 +131,21 @@ export function renderSlideCompositeThumb(
           const miniBlob = photo.thumbBlob;
           if (miniBlob && typeof createImageBitmap === 'function') {
             try {
-              const bmp = await createImageBitmap(miniBlob);
+              const decoded = await decodeBlobWithUprightOrientation(miniBlob, photo, true);
               const rot = ((photo.rotation || 0) % 360 + 360) % 360;
-              drawCoverMiniCell(ctx, bmp, bmp.width, bmp.height, dx, dy, cellW, cellH, rot);
-              bmp.close();
+              drawCoverMiniCell(
+                ctx,
+                decoded.bitmap,
+                decoded.bitmap.width,
+                decoded.bitmap.height,
+                dx,
+                dy,
+                cellW,
+                cellH,
+                rot,
+                decoded.transform
+              );
+              decoded.bitmap.close();
               drawn = true;
             } catch {
               // Fall back to thumbnailUrl
@@ -198,12 +213,16 @@ function drawCoverMiniCell(
   dy: number,
   dw: number,
   dh: number,
-  rot: number
+  rot: number,
+  exifTransform?: ExifOrientationTransform
 ) {
   if (sw <= 0 || sh <= 0) return;
-  const swap = rot === 90 || rot === 270;
-  const effW = swap ? sh : sw;
-  const effH = swap ? sw : sh;
+  const exifSwap = Boolean(exifTransform?.swapAxes);
+  const rotSwap = rot === 90 || rot === 270;
+  const afterExifW = exifSwap ? sh : sw;
+  const afterExifH = exifSwap ? sw : sh;
+  const effW = rotSwap ? afterExifH : afterExifW;
+  const effH = rotSwap ? afterExifW : afterExifH;
   const scale = Math.max(dw / effW, dh / effH);
   const drawW = sw * scale;
   const drawH = sh * scale;
@@ -214,6 +233,14 @@ function drawCoverMiniCell(
   ctx.clip();
   ctx.translate(dx + dw / 2, dy + dh / 2);
   if (rot !== 0) ctx.rotate((rot * Math.PI) / 180);
+  if (exifTransform && exifTransform.tag !== 1) {
+    if (exifTransform.flipX || exifTransform.flipY) {
+      ctx.scale(exifTransform.flipX ? -1 : 1, exifTransform.flipY ? -1 : 1);
+    }
+    if (exifTransform.rotateDeg !== 0) {
+      ctx.rotate((exifTransform.rotateDeg * Math.PI) / 180);
+    }
+  }
   ctx.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH);
   ctx.restore();
 }
@@ -307,39 +334,315 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/**
+ * Computes any remaining EXIF rotation degrees (0 | 90 | 180 | 270) that were NOT
+ * already applied by `createImageBitmap(..., { imageOrientation: 'from-image' })`
+ * or baked into a thumbnail blob.
+ */
+export function resolveRemainingExifRotation(params: {
+  decodedWidth: number;
+  decodedHeight: number;
+  embeddedExifTag: number;
+  photoExifOrientation?: number;
+  isBakedThumb: boolean;
+  fromImageRequested: boolean;
+}): 0 | 90 | 180 | 270 {
+  const {
+    decodedWidth,
+    decodedHeight,
+    embeddedExifTag,
+    photoExifOrientation,
+    isBakedThumb,
+    fromImageRequested,
+  } = params;
+  const embeddedNon1 = embeddedExifTag > 1 && embeddedExifTag <= 8;
+  const metaTag =
+    typeof photoExifOrientation === 'number' &&
+    photoExifOrientation >= 1 &&
+    photoExifOrientation <= 8
+      ? photoExifOrientation
+      : 1;
+
+  // Baked thumbnails already have orientation = 1 pixels baked upright.
+  if (isBakedThumb && !embeddedNon1) {
+    return 0;
+  }
+
+  // Case 1: Blob itself carries a non-1 EXIF orientation tag.
+  if (embeddedNon1) {
+    const deg = orientationTagToDegrees(embeddedExifTag);
+    if (deg === 90 || deg === 270) {
+      // If Chromium already rotated the bitmap to portrait (or tall), don't double-rotate.
+      // If it ignored imageOrientation:'from-image' and stayed landscape, apply deg manually.
+      if (decodedWidth > decodedHeight && decodedHeight > 0) {
+        return deg;
+      }
+      return 0;
+    }
+    // For 180° (tag 3/4), trust imageOrientation:'from-image' when requested.
+    return fromImageRequested ? 0 : deg;
+  }
+
+  // Case 2: Blob has EXIF=1 / stripped header, but photo metadata records non-1 EXIF orientation.
+  if (!isBakedThumb && metaTag > 1) {
+    const deg = orientationTagToDegrees(metaTag);
+    if (deg === 90 || deg === 270) {
+      // Only rotate if bitmap is still landscape (wider than tall).
+      if (decodedWidth > decodedHeight && decodedHeight > 0) {
+        return deg;
+      }
+      return 0;
+    }
+    return deg;
+  }
+
+  return 0;
+}
+
+export interface ExifOrientationTransform {
+  tag: number;
+  rotateDeg: 0 | 90 | 180 | 270;
+  flipX: boolean;
+  flipY: boolean;
+  swapAxes: boolean;
+}
+
+/**
+ * Exact 2D canvas transform parameters for EXIF Orientation tags 1..8.
+ * Apply `ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1)` BEFORE `ctx.rotate(rotateDeg)`.
+ */
+export function exifOrientationTagToTransform(tag?: number): ExifOrientationTransform {
+  switch (tag) {
+    case 2:
+      return { tag: 2, rotateDeg: 0, flipX: true, flipY: false, swapAxes: false };
+    case 3:
+      return { tag: 3, rotateDeg: 180, flipX: false, flipY: false, swapAxes: false };
+    case 4:
+      return { tag: 4, rotateDeg: 0, flipX: false, flipY: true, swapAxes: false };
+    case 5:
+      return { tag: 5, rotateDeg: 90, flipX: true, flipY: false, swapAxes: true };
+    case 6:
+      return { tag: 6, rotateDeg: 90, flipX: false, flipY: false, swapAxes: true };
+    case 7:
+      return { tag: 7, rotateDeg: 270, flipX: true, flipY: false, swapAxes: true };
+    case 8:
+      return { tag: 8, rotateDeg: 270, flipX: false, flipY: false, swapAxes: true };
+    default:
+      return { tag: 1, rotateDeg: 0, flipX: false, flipY: false, swapAxes: false };
+  }
+}
+
+/**
+ * Resolves the effective EXIF Orientation tag (1..8) to apply explicitly on canvas
+ * after decoding a bitmap. Avoids double-rotation both when `imageOrientation: 'none'`
+ * is honored and on legacy browsers that ignore `'none'` and auto-orient the bitmap.
+ */
+export function resolveEffectiveExifTagForDecodedBitmap(params: {
+  decodedWidth: number;
+  decodedHeight: number;
+  embeddedExifTag: number;
+  photoExifOrientation?: number;
+  isBakedThumb: boolean;
+  decodedWithNoneOption: boolean;
+}): number {
+  const {
+    decodedWidth,
+    decodedHeight,
+    embeddedExifTag,
+    photoExifOrientation,
+    isBakedThumb,
+    decodedWithNoneOption,
+  } = params;
+  const embeddedNon1 = embeddedExifTag >= 2 && embeddedExifTag <= 8;
+  const metaTag =
+    typeof photoExifOrientation === 'number' &&
+    photoExifOrientation >= 2 &&
+    photoExifOrientation <= 8
+      ? photoExifOrientation
+      : 1;
+
+  if (decodedWithNoneOption) {
+    const targetTag = embeddedNon1
+      ? embeddedExifTag
+      : !isBakedThumb && metaTag >= 2
+        ? metaTag
+        : 1;
+    if (targetTag === 1) return 1;
+    // Guard against legacy decoders ignoring imageOrientation:'none' (or already-portrait pixels).
+    const isSwap = targetTag >= 5 && targetTag <= 8;
+    if (isSwap && decodedWidth < decodedHeight && decodedHeight > 0) {
+      return 1;
+    }
+    return targetTag;
+  }
+
+  const remainingDeg = resolveRemainingExifRotation({
+    decodedWidth,
+    decodedHeight,
+    embeddedExifTag,
+    photoExifOrientation,
+    isBakedThumb,
+    fromImageRequested: true,
+  });
+  if (remainingDeg === 90) return 6;
+  if (remainingDeg === 180) return 3;
+  if (remainingDeg === 270) return 8;
+  return 1;
+}
+
+async function readJpegExifOrientationFromBlob(blob: Blob): Promise<number> {
+  try {
+    const fastLen = Math.min(blob.size, 65536);
+    if (fastLen >= 16) {
+      const head = new Uint8Array(await blob.slice(0, fastLen).arrayBuffer());
+      const tag = readJpegExifOrientationTag(head);
+      if (tag >= 2 && tag <= 8) return tag;
+    }
+    if (blob.size > 65536) {
+      const deepLen = Math.min(blob.size, 524288);
+      const deepHead = new Uint8Array(await blob.slice(0, deepLen).arrayBuffer());
+      return readJpegExifOrientationTag(deepHead);
+    }
+  } catch {
+    // Ignore unreadable headers
+  }
+  return 1;
+}
+
+async function decodeBlobWithUprightOrientation(
+  blob: Blob,
+  photo: PhotoAsset,
+  isBakedThumb: boolean
+): Promise<{
+  bitmap: ImageBitmap;
+  transform: ExifOrientationTransform;
+  orientedW: number;
+  orientedH: number;
+}> {
+  const embeddedTag = await readJpegExifOrientationFromBlob(blob);
+
+  let bitmap: ImageBitmap;
+  let decodedWithNoneOption = false;
+
+  try {
+    // Decode raw unrotated pixels deterministically across Electron/Chromium versions,
+    // then apply the exact EXIF 1..8 transform explicitly on canvas.
+    bitmap = await createImageBitmap(blob, { imageOrientation: 'none' });
+    decodedWithNoneOption = true;
+  } catch {
+    bitmap = await createImageBitmap(blob);
+    decodedWithNoneOption = false;
+  }
+
+  const effectiveTag = resolveEffectiveExifTagForDecodedBitmap({
+    decodedWidth: bitmap.width,
+    decodedHeight: bitmap.height,
+    embeddedExifTag: embeddedTag,
+    photoExifOrientation: photo.exifOrientation,
+    isBakedThumb,
+    decodedWithNoneOption,
+  });
+  const transform = exifOrientationTagToTransform(effectiveTag);
+
+  return {
+    bitmap,
+    transform,
+    orientedW: transform.swapAxes ? bitmap.height : bitmap.width,
+    orientedH: transform.swapAxes ? bitmap.width : bitmap.height,
+  };
+}
+
+function drawOrientedSourceToCanvas(
+  source: ImageBitmap | HTMLImageElement,
+  srcW: number,
+  srcH: number,
+  transform: ExifOrientationTransform,
+  maxDim: number,
+  quality: ImageSmoothingQuality
+): HTMLCanvasElement {
+  const orientedW = transform.swapAxes ? srcH : srcW;
+  const orientedH = transform.swapAxes ? srcW : srcH;
+  const scale = Math.min(1, maxDim / Math.max(orientedW, orientedH, 1));
+  const outW = Math.max(1, Math.round(orientedW * scale));
+  const outH = Math.max(1, Math.round(orientedH * scale));
+  const drawW = Math.max(1, Math.round(srcW * scale));
+  const drawH = Math.max(1, Math.round(srcH * scale));
+
+  const tileCanvas = document.createElement('canvas');
+  tileCanvas.width = outW;
+  tileCanvas.height = outH;
+  const tctx = tileCanvas.getContext('2d', { alpha: false });
+  if (tctx) {
+    tctx.imageSmoothingEnabled = true;
+    tctx.imageSmoothingQuality = quality;
+    tctx.save();
+    tctx.translate(outW / 2, outH / 2);
+    if (transform.flipX || transform.flipY) {
+      tctx.scale(transform.flipX ? -1 : 1, transform.flipY ? -1 : 1);
+    }
+    if (transform.rotateDeg !== 0) {
+      tctx.rotate((transform.rotateDeg * Math.PI) / 180);
+    }
+    tctx.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH);
+    tctx.restore();
+  }
+  return tileCanvas;
+}
+
+async function fetchBlobFromUrl(url: string): Promise<Blob | null> {
+  if (!url || typeof fetch !== 'function') return null;
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) return null;
+    const blob = await resp.blob();
+    return blob && blob.size > 0 ? blob : null;
+  } catch {
+    return null;
+  }
+}
+
 async function decodePhotoAtTargetResolution(
   photo: PhotoAsset,
   maxDim: number,
   preferThumbnail = false
 ): Promise<DrawableSource | null> {
   // For interactive previews, prefer lightweight thumbBlob/thumbnailUrl for instant opens & zero lag.
-  // For final exports (preferThumbnail === false), always decode full-resolution extracted JPEG/file!
-  const blob = preferThumbnail
+  // For final exports (preferThumbnail === false), prefer full-res blob/file, then distinct fullResUrl
+  // (fetched as Blob so EXIF orientation is decoded deterministically), then thumbBlob fallback.
+  let blob: Blob | undefined = preferThumbnail
     ? photo.thumbBlob || photo.fullBlob || photo.jpgFile
-    : photo.fullBlob || photo.jpgFile || photo.thumbBlob;
+    : photo.fullBlob || photo.jpgFile;
+  let isBakedThumb = Boolean(blob && blob === photo.thumbBlob);
+
+  if (!preferThumbnail && !blob && photo.fullResUrl && photo.fullResUrl !== photo.thumbnailUrl) {
+    const fetchedFull = await fetchBlobFromUrl(photo.fullResUrl);
+    if (fetchedFull) {
+      blob = fetchedFull;
+      isBakedThumb = false;
+    }
+  }
+
+  if (!blob && photo.thumbBlob) {
+    blob = photo.thumbBlob;
+    isBakedThumb = true;
+  }
+
   if (blob && typeof createImageBitmap === 'function') {
     try {
-      const bitmap = await createImageBitmap(blob);
-      const bw = bitmap.width;
-      const bh = bitmap.height;
-      registerPhotoBaseDimensions(photo.id, bw, bh);
-      const scale = Math.min(1, maxDim / Math.max(bw, bh, 1));
-      const tw = Math.max(1, Math.round(bw * scale));
-      const th = Math.max(1, Math.round(bh * scale));
-
-      const tileCanvas = document.createElement('canvas');
-      tileCanvas.width = tw;
-      tileCanvas.height = th;
-      const tctx = tileCanvas.getContext('2d', { alpha: false });
-      if (tctx) {
-        tctx.imageSmoothingEnabled = true;
-        tctx.imageSmoothingQuality = preferThumbnail ? 'medium' : 'high';
-        tctx.drawImage(bitmap, 0, 0, tw, th);
-      }
-      bitmap.close();
+      const decoded = await decodeBlobWithUprightOrientation(blob, photo, isBakedThumb);
+      registerPhotoBaseDimensions(photo.id, decoded.orientedW, decoded.orientedH);
+      const tileCanvas = drawOrientedSourceToCanvas(
+        decoded.bitmap,
+        decoded.bitmap.width,
+        decoded.bitmap.height,
+        decoded.transform,
+        maxDim,
+        preferThumbnail ? 'medium' : 'high'
+      );
+      decoded.bitmap.close();
       return tileCanvas;
     } catch {
-      // Fallback to HTMLImageElement below
+      // Fallback to URL fetch / HTMLImageElement below
     }
   }
 
@@ -347,29 +650,57 @@ async function decodePhotoAtTargetResolution(
     ? photo.thumbnailUrl || photo.fullResUrl
     : photo.fullResUrl || photo.thumbnailUrl;
   if (!src) return null;
+
+  const isThumbSrc = src === photo.thumbnailUrl;
+  if (typeof createImageBitmap === 'function') {
+    const fetched = await fetchBlobFromUrl(src);
+    if (fetched) {
+      try {
+        const decoded = await decodeBlobWithUprightOrientation(fetched, photo, isThumbSrc);
+        registerPhotoBaseDimensions(photo.id, decoded.orientedW, decoded.orientedH);
+        const tileCanvas = drawOrientedSourceToCanvas(
+          decoded.bitmap,
+          decoded.bitmap.width,
+          decoded.bitmap.height,
+          decoded.transform,
+          maxDim,
+          preferThumbnail ? 'medium' : 'high'
+        );
+        decoded.bitmap.close();
+        return tileCanvas;
+      } catch {
+        // Fall back to HTMLImageElement below
+      }
+    }
+  }
+
   const img = await loadImageElement(src);
   const iw = img.naturalWidth || img.width;
   const ih = img.naturalHeight || img.height;
   if (iw <= 0 || ih <= 0) return null;
-  registerPhotoBaseDimensions(photo.id, iw, ih);
 
-  if (Math.max(iw, ih) <= maxDim) {
-    return img;
-  }
+  const extraExifDeg = resolveRemainingExifRotation({
+    decodedWidth: iw,
+    decodedHeight: ih,
+    embeddedExifTag: 1,
+    photoExifOrientation: photo.exifOrientation,
+    isBakedThumb: isThumbSrc,
+    fromImageRequested: true,
+  });
+  const fallbackTag = extraExifDeg === 90 ? 6 : extraExifDeg === 180 ? 3 : extraExifDeg === 270 ? 8 : 1;
+  const transform = exifOrientationTagToTransform(fallbackTag);
+  const orientedW = transform.swapAxes ? ih : iw;
+  const orientedH = transform.swapAxes ? iw : ih;
+  registerPhotoBaseDimensions(photo.id, orientedW, orientedH);
 
-  const scale = Math.min(1, maxDim / Math.max(iw, ih));
-  const tw = Math.max(1, Math.round(iw * scale));
-  const th = Math.max(1, Math.round(ih * scale));
-  const tileCanvas = document.createElement('canvas');
-  tileCanvas.width = tw;
-  tileCanvas.height = th;
-  const tctx = tileCanvas.getContext('2d', { alpha: false });
-  if (tctx) {
-    tctx.imageSmoothingEnabled = true;
-    tctx.imageSmoothingQuality = 'high';
-    tctx.drawImage(img, 0, 0, tw, th);
-  }
-  return tileCanvas;
+  return drawOrientedSourceToCanvas(
+    img,
+    iw,
+    ih,
+    transform,
+    maxDim,
+    preferThumbnail ? 'medium' : 'high'
+  );
 }
 
 /**
@@ -385,11 +716,12 @@ export async function ensurePhotosBaseDimensionsLoaded(
   const probeSingle = async (photo: PhotoAsset) => {
     if (getRegisteredPhotoBaseDimensions(photo.id)) return;
     const blob = photo.thumbBlob || photo.fullBlob || photo.jpgFile;
+    const isBakedThumb = Boolean(blob && blob === photo.thumbBlob);
     if (blob && typeof createImageBitmap === 'function') {
       try {
-        const bitmap = await createImageBitmap(blob);
-        registerPhotoBaseDimensions(photo.id, bitmap.width, bitmap.height);
-        bitmap.close();
+        const decoded = await decodeBlobWithUprightOrientation(blob, photo, isBakedThumb);
+        registerPhotoBaseDimensions(photo.id, decoded.orientedW, decoded.orientedH);
+        decoded.bitmap.close();
         return;
       } catch {
         // Fallback below
@@ -397,12 +729,38 @@ export async function ensurePhotosBaseDimensionsLoaded(
     }
     const src = photo.thumbnailUrl || photo.fullResUrl;
     if (src) {
+      if (typeof createImageBitmap === 'function') {
+        const fetched = await fetchBlobFromUrl(src);
+        if (fetched) {
+          try {
+            const decoded = await decodeBlobWithUprightOrientation(
+              fetched,
+              photo,
+              src === photo.thumbnailUrl
+            );
+            registerPhotoBaseDimensions(photo.id, decoded.orientedW, decoded.orientedH);
+            decoded.bitmap.close();
+            return;
+          } catch {
+            // Fallback to HTMLImageElement below
+          }
+        }
+      }
       try {
         const img = await loadImageElement(src);
         const iw = img.naturalWidth || img.width;
         const ih = img.naturalHeight || img.height;
         if (iw > 0 && ih > 0) {
-          registerPhotoBaseDimensions(photo.id, iw, ih);
+          const extraExifDeg = resolveRemainingExifRotation({
+            decodedWidth: iw,
+            decodedHeight: ih,
+            embeddedExifTag: 1,
+            photoExifOrientation: photo.exifOrientation,
+            isBakedThumb: src === photo.thumbnailUrl,
+            fromImageRequested: true,
+          });
+          const swap = extraExifDeg === 90 || extraExifDeg === 270;
+          registerPhotoBaseDimensions(photo.id, swap ? ih : iw, swap ? iw : ih);
         }
       } catch {
         // Ignore broken image URL

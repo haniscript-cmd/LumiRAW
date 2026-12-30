@@ -185,6 +185,27 @@ export interface LumiNativeBridge {
       format?: string;
       error?: string;
     }>;
+    convertToJpegDisk?: (payload: {
+      srcPath: string;
+      destDir: string;
+      outputFilename?: string;
+      mode?: string;
+      qualityLevel?: number;
+      qualityPct?: number;
+      maxLongEdge?: number;
+    }) => Promise<{
+      ok: boolean;
+      outputPath?: string;
+      outputFilename?: string;
+      outputSize?: number;
+      width?: number;
+      height?: number;
+      dims?: string;
+      method?: string;
+      needsDemosaic?: boolean;
+      needsRendererResize?: boolean;
+      error?: string;
+    }>;
   };
   dev?: {
     openDevTools: () => Promise<boolean>;

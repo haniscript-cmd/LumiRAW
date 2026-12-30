@@ -38,6 +38,9 @@ export interface ExportOrganizeConfig {
   ruleLevels: ExportRuleField[];
   multiTagMode: ExportMultiTagMode;
   untaggedFolderName: string;
+  includeUntagged: boolean;
+  untaggedInRoot: boolean;
+  excludedFolders: string[];
   renameMode: ExportRenameMode;
   renamePattern: string;
   sequenceStart: number;
@@ -57,8 +60,11 @@ export const DEFAULT_EXPORT_ORGANIZE_CONFIG: ExportOrganizeConfig = {
   jpegPlacement: 'alongside',
   orgMode: 'rules',
   ruleLevels: ['tag'],
-  multiTagMode: 'primary',
+  multiTagMode: 'each',
   untaggedFolderName: 'Untagged',
+  includeUntagged: true,
+  untaggedInRoot: false,
+  excludedFolders: [],
   renameMode: 'keep',
   renamePattern: '{Category}_{Seq:001}',
   sequenceStart: 1,
@@ -305,6 +311,7 @@ export interface ExportPreviewTreeNode {
   count: number;
   sampleFiles: string[];
   children: ExportPreviewTreeNode[];
+  excluded?: boolean;
 }
 
 export interface ExportExecutionPlan {
@@ -331,6 +338,22 @@ export function buildExportExecutionPlan(
   for (const s of sources) sourceMap.set(s.id, s);
 
   const untaggedFallback = sanitizeSegment(config.untaggedFolderName, 'Untagged');
+  const includeUntagged = config.includeUntagged !== false;
+  const untaggedInRoot = Boolean(config.untaggedInRoot);
+  const excludedSet = new Set(
+    (config.excludedFolders || []).map((p) => normalizeRelativePath(p).toLowerCase())
+  );
+  const isFolderExcluded = (folderPath: string): boolean => {
+    const clean = normalizeRelativePath(folderPath).toLowerCase();
+    if (excludedSet.has(clean)) return true;
+    if (!clean) return false;
+    const parts = clean.split('/');
+    for (let i = 1; i < parts.length; i++) {
+      if (excludedSet.has(parts.slice(0, i).join('/'))) return true;
+    }
+    return false;
+  };
+  const allCandidateOps: ExportPlannedOperation[] = [];
   const operations: ExportPlannedOperation[] = [];
   const usedRelPaths = new Set<string>();
   const folderSet = new Set<string>();
@@ -415,11 +438,23 @@ export function buildExportExecutionPlan(
     // By Category / Rules
     const levels = config.ruleLevels.length > 0 ? config.ruleLevels : (['tag'] as ExportRuleField[]);
     const hasTagLevel = levels.includes('tag');
+    const matchedCats = photo.categoryIds
+      .map((id) => categoryMap.get(id))
+      .filter((c): c is Category => Boolean(c));
+    const isUntagged = matchedCats.length === 0;
+
+    if (hasTagLevel && isUntagged && !includeUntagged) {
+      return [];
+    }
+
+    if (hasTagLevel && isUntagged && untaggedInRoot) {
+      const segments = levels
+        .filter((lvl) => lvl !== 'tag')
+        .map((lvl) => getPhotoRuleValue(photo, lvl, categoryMap, untaggedFallback));
+      return [{ relFolder: segments.join('/'), categoryLabel: primaryLabel, isExtra: false }];
+    }
 
     if (hasTagLevel && config.multiTagMode === 'each') {
-      const matchedCats = photo.categoryIds
-        .map((id) => categoryMap.get(id))
-        .filter((c): c is Category => Boolean(c));
       if (matchedCats.length > 1) {
         return matchedCats.map((cat, idx) => {
           const segments = levels.map((lvl) =>
@@ -454,7 +489,8 @@ export function buildExportExecutionPlan(
           : primaryOriginalStem;
 
       const baseFolder = normalizeRelativePath(variant.relFolder);
-      if (baseFolder) folderSet.add(baseFolder);
+      const baseExcluded = isFolderExcluded(baseFolder);
+      if (baseFolder && !baseExcluded) folderSet.add(baseFolder);
 
       // Action for extra tag copies must ALWAYS be copy (never move the original twice!)
       const effectiveOriginalAction: 'copy_original' | 'move_original' =
@@ -467,8 +503,8 @@ export function buildExportExecutionPlan(
           `${renamedStem}.${origExt}`
         );
         const relOut = baseFolder ? `${baseFolder}/${outOrigName}` : outOrigName;
-        operations.push({
-          id: `${photo.id}::orig::${variant.categoryLabel}::${operations.length}`,
+        const op: ExportPlannedOperation = {
+          id: `${photo.id}::orig::${variant.categoryLabel}::${allCandidateOps.length}`,
           photo,
           kind: effectiveOriginalAction,
           sourceFilename: primaryOriginalName,
@@ -477,15 +513,17 @@ export function buildExportExecutionPlan(
           relativeOutputPath: relOut,
           isExtraTagCopy: variant.isExtra,
           categoryLabel: variant.categoryLabel,
-        });
+        };
+        allCandidateOps.push(op);
+        if (!baseExcluded) operations.push(op);
 
         // If RAW+JPG pair and user chose Originals Only, keep paired JPEG alongside original
         if (config.outputFormat === 'originals' && photo.jpgFilename && photo.nefFilename && photo.jpgFilename !== photo.nefFilename) {
           const jpgExt = getFileExtension(photo.jpgFilename) || 'JPG';
           const outPairName = reserveUniqueFilename(baseFolder, `${renamedStem}.${jpgExt}`);
           const relPairOut = baseFolder ? `${baseFolder}/${outPairName}` : outPairName;
-          operations.push({
-            id: `${photo.id}::pairjpg::${variant.categoryLabel}::${operations.length}`,
+          const pairOp: ExportPlannedOperation = {
+            id: `${photo.id}::pairjpg::${variant.categoryLabel}::${allCandidateOps.length}`,
             photo,
             kind: effectiveOriginalAction,
             sourceFilename: photo.jpgFilename,
@@ -494,7 +532,9 @@ export function buildExportExecutionPlan(
             relativeOutputPath: relPairOut,
             isExtraTagCopy: variant.isExtra,
             categoryLabel: variant.categoryLabel,
-          });
+          };
+          allCandidateOps.push(pairOp);
+          if (!baseExcluded) operations.push(pairOp);
         }
       }
 
@@ -503,11 +543,12 @@ export function buildExportExecutionPlan(
           config.outputFormat === 'raw_plus_jpeg' && config.jpegPlacement === 'subfolder'
             ? normalizeRelativePath(baseFolder ? `${baseFolder}/JPEG` : 'JPEG')
             : baseFolder;
-        if (jpegFolder) folderSet.add(jpegFolder);
+        const jpegExcluded = isFolderExcluded(jpegFolder);
+        if (jpegFolder && !jpegExcluded) folderSet.add(jpegFolder);
         const outJpegName = reserveUniqueFilename(jpegFolder, `${renamedStem}.jpg`);
         const relJpegOut = jpegFolder ? `${jpegFolder}/${outJpegName}` : outJpegName;
-        operations.push({
-          id: `${photo.id}::jpg::${variant.categoryLabel}::${operations.length}`,
+        const jpgOp: ExportPlannedOperation = {
+          id: `${photo.id}::jpg::${variant.categoryLabel}::${allCandidateOps.length}`,
           photo,
           kind: 'convert_jpeg',
           sourceFilename: primaryOriginalName,
@@ -516,12 +557,14 @@ export function buildExportExecutionPlan(
           relativeOutputPath: relJpegOut,
           isExtraTagCopy: variant.isExtra,
           categoryLabel: variant.categoryLabel,
-        });
+        };
+        allCandidateOps.push(jpgOp);
+        if (!jpegExcluded) operations.push(jpgOp);
       }
     }
   }
 
-  // Build hierarchical tree preview
+  // Build hierarchical tree preview (including excluded folders marked excluded:true so user can restore them)
   const nodeMap = new Map<string, ExportPreviewTreeNode>();
   const rootChildren: ExportPreviewTreeNode[] = [];
 
@@ -538,6 +581,7 @@ export function buildExportExecutionPlan(
       count: 0,
       sampleFiles: [],
       children: [],
+      excluded: isFolderExcluded(clean),
     };
     nodeMap.set(clean, node);
 
@@ -551,7 +595,7 @@ export function buildExportExecutionPlan(
     return node;
   };
 
-  for (const op of operations) {
+  for (const op of allCandidateOps) {
     const node = getOrCreateFolderNode(op.relativeFolder);
     node.count++;
     if (node.sampleFiles.length < 3) {

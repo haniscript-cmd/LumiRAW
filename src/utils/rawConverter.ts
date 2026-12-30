@@ -18,30 +18,35 @@ export const JPEG_QUALITY_LEVELS: Record<number, { q: number; label: string }> =
 
 export const LIBRAW_IDLE_TERMINATE_MS = 15_000;
 
-// Exclusive mutex lock so LibRaw WASM memory never collides across concurrent I/O workers
-let wasmMutex: Promise<unknown> = Promise.resolve();
-let cachedLibRawClass: any = null;
-let libRawLoadPromise: Promise<any> | null = null;
-let activeLibRawInstance: any = null;
-let activeLibRawJobs = 0;
-let libRawIdleTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearLibRawIdleTimer(): void {
-  if (libRawIdleTimer !== null) {
-    clearTimeout(libRawIdleTimer);
-    libRawIdleTimer = null;
-  }
+/**
+ * Computes optimal bounded worker count for True-RAW demosaicing:
+ * Scales across cores while capping memory footprint (always 2..4 workers).
+ */
+export function computeOptimalRawWorkerCount(cpuCores?: number): number {
+  const detected =
+    typeof cpuCores === 'number' && Number.isFinite(cpuCores) && cpuCores > 0
+      ? cpuCores
+      : typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
+      ? navigator.hardwareConcurrency
+      : 4;
+  return Math.min(4, Math.max(2, Math.floor(detected) - 1));
 }
 
-/**
- * Terminates the live LibRaw WASM worker immediately so V8 reclaims ~300–500 MB
- * of linear WASM memory. The next demosaic request lazily spawns a fresh worker.
- */
-export function terminateLibRawWorkerNow(): boolean {
-  clearLibRawIdleTimer();
-  const inst = activeLibRawInstance;
-  activeLibRawInstance = null;
-  if (!inst) return false;
+interface LibRawPoolSlot {
+  id: number;
+  instance: any | null;
+  busy: boolean;
+}
+
+let cachedLibRawClass: any = null;
+let libRawLoadPromise: Promise<any> | null = null;
+let libRawIdleTimer: ReturnType<typeof setTimeout> | null = null;
+const libRawPool: LibRawPoolSlot[] = [];
+const libRawWaitQueue: Array<(slot: LibRawPoolSlot) => void> = [];
+let nextSlotId = 1;
+
+function disposeLibRawInstance(inst: any): void {
+  if (!inst) return;
   try {
     if (typeof inst.dispose === 'function') {
       inst.dispose();
@@ -51,31 +56,49 @@ export function terminateLibRawWorkerNow(): boolean {
   } catch {
     // Ignore already-disposed worker
   }
-  return true;
+}
+
+function clearLibRawIdleTimer(): void {
+  if (libRawIdleTimer !== null) {
+    clearTimeout(libRawIdleTimer);
+    libRawIdleTimer = null;
+  }
+}
+
+function hasBusyLibRawSlot(): boolean {
+  return libRawPool.some((slot) => slot.busy);
+}
+
+/**
+ * Terminates all live LibRaw WASM worker instances immediately so V8 reclaims
+ * linear WASM memory. The next demosaic request lazily spawns fresh workers.
+ */
+export function terminateLibRawWorkerNow(): boolean {
+  clearLibRawIdleTimer();
+  let disposedAny = false;
+  for (const slot of libRawPool) {
+    if (slot.instance) {
+      disposeLibRawInstance(slot.instance);
+      slot.instance = null;
+      disposedAny = true;
+    }
+  }
+  if (!hasBusyLibRawSlot()) {
+    libRawPool.length = 0;
+  }
+  return disposedAny;
 }
 
 function scheduleLibRawIdleTerminate(): void {
   clearLibRawIdleTimer();
-  if (activeLibRawJobs > 0 || !activeLibRawInstance) return;
+  if (hasBusyLibRawSlot() || libRawWaitQueue.length > 0) return;
+  if (!libRawPool.some((s) => s.instance !== null)) return;
   libRawIdleTimer = setTimeout(() => {
     libRawIdleTimer = null;
-    if (activeLibRawJobs === 0) {
+    if (!hasBusyLibRawSlot() && libRawWaitQueue.length === 0) {
       terminateLibRawWorkerNow();
     }
   }, LIBRAW_IDLE_TERMINATE_MS);
-}
-
-function runInWasmMutex<T>(task: () => Promise<T>): Promise<T> {
-  clearLibRawIdleTimer();
-  activeLibRawJobs++;
-  const next = wasmMutex.then(() => task());
-  wasmMutex = next
-    .catch(() => {})
-    .finally(() => {
-      activeLibRawJobs = Math.max(0, activeLibRawJobs - 1);
-      scheduleLibRawIdleTerminate();
-    });
-  return next;
 }
 
 async function getLibRawClass(): Promise<any> {
@@ -98,15 +121,71 @@ async function getLibRawClass(): Promise<any> {
   return libRawLoadPromise;
 }
 
-async function acquireLibRawInstance(): Promise<any> {
+function acquirePoolSlot(): Promise<LibRawPoolSlot> {
   clearLibRawIdleTimer();
-  if (activeLibRawInstance && !activeLibRawInstance.disposed) {
-    return activeLibRawInstance;
+  const freeSlot = libRawPool.find((s) => !s.busy);
+  if (freeSlot) {
+    freeSlot.busy = true;
+    return Promise.resolve(freeSlot);
+  }
+  const maxWorkers = computeOptimalRawWorkerCount();
+  if (libRawPool.length < maxWorkers) {
+    const newSlot: LibRawPoolSlot = {
+      id: nextSlotId++,
+      instance: null,
+      busy: true,
+    };
+    libRawPool.push(newSlot);
+    return Promise.resolve(newSlot);
+  }
+  return new Promise<LibRawPoolSlot>((resolve) => {
+    libRawWaitQueue.push(resolve);
+  });
+}
+
+function releasePoolSlot(slot: LibRawPoolSlot, disposeOnRelease = false): void {
+  if (disposeOnRelease && slot.instance) {
+    disposeLibRawInstance(slot.instance);
+    slot.instance = null;
+  }
+  const nextWaiter = libRawWaitQueue.shift();
+  if (nextWaiter) {
+    slot.busy = true;
+    nextWaiter(slot);
+    return;
+  }
+  slot.busy = false;
+  scheduleLibRawIdleTerminate();
+}
+
+async function ensureSlotInstance(slot: LibRawPoolSlot): Promise<any> {
+  if (slot.instance && !slot.instance.disposed) {
+    return slot.instance;
   }
   const LibRaw = await getLibRawClass();
   const inst = new LibRaw();
-  activeLibRawInstance = inst;
+  slot.instance = inst;
   return inst;
+}
+
+async function runInLibRawPool<T>(
+  task: (getInstance: () => Promise<any>, markForDispose: () => void) => Promise<T>
+): Promise<T> {
+  const slot = await acquirePoolSlot();
+  let disposeSlot = false;
+  try {
+    return await task(
+      () => ensureSlotInstance(slot),
+      () => {
+        disposeSlot = true;
+      }
+    );
+  } catch (err) {
+    disposeSlot = true;
+    throw err;
+  } finally {
+    releasePoolSlot(slot, disposeSlot);
+  }
 }
 
 /**
@@ -321,8 +400,8 @@ async function decodeFullRawSensor(
   userQual: number,
   jpegQuality: number
 ): Promise<{ blob: Blob; dims: string; method: string }> {
-  return runInWasmMutex(async () => {
-    const rawProcessor = await acquireLibRawInstance();
+  return runInLibRawPool(async (getInstance) => {
+    const rawProcessor = await getInstance();
 
     await rawProcessor.open(uint8Data, {
       useCameraWb: true,
@@ -396,9 +475,9 @@ export async function decodeFullRawSensorToBlob(
     }
   };
   throwIfAborted();
-  return runInWasmMutex(async () => {
+  return runInLibRawPool(async (getInstance, markForDispose) => {
     throwIfAborted();
-    const rawProcessor = await acquireLibRawInstance();
+    const rawProcessor = await getInstance();
     throwIfAborted();
     let failedOrAborted = false;
 
@@ -465,8 +544,8 @@ export async function decodeFullRawSensorToBlob(
       throw err;
     } finally {
       if (failedOrAborted || signal?.aborted) {
-        // Terminate immediately on abort/error to reclaim WASM memory cleanly
-        terminateLibRawWorkerNow();
+        // Dispose this slot immediately on abort/error to reclaim WASM memory cleanly
+        markForDispose();
       }
     }
   });

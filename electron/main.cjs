@@ -1780,6 +1780,156 @@ ipcMain.handle('raw:readRawForDecode', async (_event, filePath) => {
   }
 });
 
+function resolveNonCollidingDiskFilename(destDir, desiredName) {
+  const safeBaseName = path.basename(String(desiredName || 'output.jpg')).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
+  const extMatch = safeBaseName.match(/(\.[^.]+)$/);
+  const ext = extMatch ? extMatch[1] : '.jpg';
+  const stem = extMatch ? safeBaseName.slice(0, -ext.length) : safeBaseName;
+  let candidate = `${stem}${ext}`;
+  let suffix = 1;
+  while (fs.existsSync(path.join(destDir, candidate)) && suffix < 10000) {
+    candidate = `${stem}_${suffix}${ext}`;
+    suffix++;
+  }
+  return candidate;
+}
+
+function qualityLevelToJpegPct(qualityLevel, qualityPct) {
+  if (typeof qualityPct === 'number' && Number.isFinite(qualityPct)) {
+    return Math.max(20, Math.min(100, Math.round(qualityPct)));
+  }
+  const levelMap = {
+    1: 20, 2: 28, 3: 35, 4: 44, 5: 52, 6: 60,
+    7: 70, 8: 78, 9: 85, 10: 92, 11: 96, 12: 99,
+  };
+  const lvl = Math.max(1, Math.min(12, Math.round(Number(qualityLevel) || 10)));
+  return levelMap[lvl] || 92;
+}
+
+// Direct disk-to-disk RAW-to-JPEG fast path: avoids sending 20-50 MB RAW blobs across IPC
+// or Base64 encoding in the renderer. Uses extractRawFullResFromDisk + optional sharp.
+ipcMain.handle('raw:convertToJpegDisk', async (_event, payload) => {
+  try {
+    if (!payload || typeof payload !== 'object') {
+      return { ok: false, error: 'Missing conversion payload' };
+    }
+    const {
+      srcPath,
+      destDir,
+      outputFilename,
+      mode = 'embedded_auto',
+      qualityLevel = 10,
+      qualityPct,
+      maxLongEdge,
+    } = payload;
+
+    if (!isNonEmptyString(srcPath) || !isNonEmptyString(destDir)) {
+      return { ok: false, error: 'Missing source or destination path' };
+    }
+
+    const resolvedSrc = assertSafeAbsolutePath(srcPath, 'RAW conversion source path');
+    const resolvedDestDir = assertSafeAbsolutePath(destDir, 'RAW conversion destination directory');
+    const ext = path.extname(resolvedSrc).toLowerCase();
+    const isRaster = ext === '.jpg' || ext === '.jpeg' || ext === '.png' || ext === '.webp';
+
+    if (!ALLOWED_RAW_EXTENSIONS.has(ext) && !isRaster) {
+      return { ok: false, error: `Unsupported extension: ${ext}` };
+    }
+
+    if (mode !== 'embedded_auto' && ALLOWED_RAW_EXTENSIONS.has(ext)) {
+      return { ok: false, needsDemosaic: true, error: 'True-RAW sensor demosaic requested' };
+    }
+
+    await fs.promises.mkdir(resolvedDestDir, { recursive: true });
+    const desiredName = isNonEmptyString(outputFilename)
+      ? outputFilename
+      : `${path.basename(resolvedSrc, ext)}.jpg`;
+    const finalName = resolveNonCollidingDiskFilename(
+      resolvedDestDir,
+      /\.jpe?g$/i.test(desiredName) ? desiredName : `${desiredName}.jpg`
+    );
+    const outPath = path.join(resolvedDestDir, finalName);
+
+    const boundedQuality = qualityLevelToJpegPct(qualityLevel, qualityPct);
+    const targetLongEdge =
+      typeof maxLongEdge === 'number' && Number.isFinite(maxLongEdge) && maxLongEdge >= 100
+        ? Math.min(20000, Math.round(maxLongEdge))
+        : 0;
+
+    let inputBuffer = null;
+    let width = 0;
+    let height = 0;
+    let method = 'Native Embedded JPEG';
+
+    if (isRaster) {
+      inputBuffer = await fs.promises.readFile(resolvedSrc);
+      method = 'Native Fast JPEG';
+    } else {
+      const extracted = await extractRawFullResFromDisk(resolvedSrc);
+      if (!extracted || !extracted.ok || !extracted.jpegBuffer) {
+        return {
+          ok: false,
+          needsDemosaic: true,
+          error: (extracted && extracted.error) || 'No full-res embedded JPEG found',
+        };
+      }
+      inputBuffer = extracted.jpegBuffer;
+      width = extracted.width || 0;
+      height = extracted.height || 0;
+    }
+
+    let outBuffer = inputBuffer;
+    if (sharp) {
+      try {
+        let pipeline = sharp(inputBuffer, { failOn: 'none' }).rotate();
+        if (targetLongEdge > 0) {
+          pipeline = pipeline.resize({
+            width: targetLongEdge,
+            height: targetLongEdge,
+            fit: 'inside',
+            withoutEnlargement: true,
+          });
+        }
+        const sharpRes = await pipeline
+          .jpeg({ quality: boundedQuality, mozjpeg: true })
+          .toBuffer({ resolveWithObject: true });
+        outBuffer = sharpRes.data;
+        width = sharpRes.info.width || width;
+        height = sharpRes.info.height || height;
+        method = targetLongEdge > 0 ? 'Native Sharp Resize' : 'Native Sharp JPEG';
+      } catch (sharpErr) {
+        if (targetLongEdge > 0) {
+          // If caller strictly required resize and sharp failed, let renderer handle it cleanly
+          return {
+            ok: false,
+            error: sharpErr && sharpErr.message ? sharpErr.message : 'Sharp resize failed',
+          };
+        }
+        outBuffer = inputBuffer;
+      }
+    } else if (targetLongEdge > 0) {
+      // Without sharp, defer resizing to renderer canvas pipeline
+      return { ok: false, needsRendererResize: true, error: 'Resize requires sharp or canvas' };
+    }
+
+    await fs.promises.writeFile(outPath, outBuffer);
+    return {
+      ok: true,
+      outputPath: outPath,
+      outputFilename: finalName,
+      outputSize: outBuffer.byteLength,
+      width,
+      height,
+      dims: width && height ? `${width}×${height}` : '',
+      method,
+    };
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    writeMainLog('error', 'raw', `raw:convertToJpegDisk failed`, msg);
+    return { ok: false, error: msg };
+  }
+});
+
 // Developer Mode Quick Actions (unlocked via session-only passcode in renderer)
 ipcMain.handle('dev:openDevTools', async () => {
   if (!mainWindow || mainWindow.isDestroyed()) return false;

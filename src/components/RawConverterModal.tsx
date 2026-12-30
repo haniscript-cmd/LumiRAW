@@ -47,6 +47,12 @@ import {
 } from '../utils/rawConverterQueue';
 import { ContextMenuItem } from './ContextMenu';
 import { getLumiNative } from '../utils/nativeBridge';
+import {
+  completeBackgroundJob,
+  createBackgroundJob,
+  pushHoverNotification,
+  updateBackgroundJob,
+} from '../utils/backgroundJobs';
 
 const RAW_CONVERTER_OUTPUT_DIR_KEY = 'lumiraw_raw_converter_output_dir_v1';
 
@@ -651,6 +657,22 @@ const RawConverterModalImpl: React.FC<RawConverterModalProps> = ({
       let errorCount = 0;
       const totalCount = itemsToRun.length;
 
+      const rawJob = createBackgroundJob({
+        kind: 'raw-convert',
+        title: 'RAW to JPEG Conversion',
+        subtitle: folderLabel,
+        total: totalCount,
+        done: 0,
+        currentFile: itemsToRun[0]?.filename || '',
+        outputDir: fullOutputPath,
+        savedPathLabel: folderLabel,
+        targetProjectId: currentProjectId,
+        cancellable: true,
+        onCancel: () => {
+          abortRef.current = true;
+        },
+      });
+
       setProgressStats({
         done: 0,
         errors: 0,
@@ -711,6 +733,11 @@ const RawConverterModalImpl: React.FC<RawConverterModalProps> = ({
           fullOutputPath,
           finished: forceFinished || finished === totalCount,
         });
+        updateBackgroundJob(rawJob.id, {
+          done: doneCount,
+          total: totalCount,
+          errorCount,
+        });
       };
 
       const scheduleFlush = () => {
@@ -734,11 +761,50 @@ const RawConverterModalImpl: React.FC<RawConverterModalProps> = ({
             const livePhoto = item.photoId
               ? livePhotoMap.get(`${item.projectId || currentProjectId}:${item.photoId}`)
               : undefined;
+            const desiredName = buildRawOutputJpegFilename(item.filename);
+
+            // Fast path: native Electron direct disk-to-disk conversion (zero IPC byte bounce)
+            const candidateDiskPath =
+              (item as any).filePath ||
+              livePhoto?.nefPath ||
+              livePhoto?.filePath ||
+              livePhoto?.jpgPath ||
+              '';
+            if (
+              native?.raw?.convertToJpegDisk &&
+              targetNativeDirPath &&
+              candidateDiskPath &&
+              conversionMode === 'embedded_auto'
+            ) {
+              const fastRes = await native.raw.convertToJpegDisk({
+                srcPath: candidateDiskPath,
+                destDir: targetNativeDirPath,
+                outputFilename: desiredName,
+                mode: conversionMode,
+                qualityLevel,
+              });
+              if (abortRef.current) break;
+              if (fastRes.ok) {
+                const fastName = fastRes.outputFilename || desiredName;
+                existingNames.add(fastName.toLowerCase());
+                doneCount++;
+                pendingPatchMap.set(item.id, {
+                  status: 'done',
+                  outputFilename: fastName,
+                  outputDims: fastRes.dims || '',
+                  outputSize: fastRes.outputSize || 0,
+                  outputMethod: fastRes.method || 'Native Fast JPEG',
+                  errorMessage: undefined,
+                });
+                scheduleFlush();
+                continue;
+              }
+            }
+
             const sourceBlob = await resolveQueueItemBlob(item, livePhoto);
             const result = await processRawBlobToJpeg(sourceBlob, conversionMode, qualityLevel);
             if (abortRef.current) break;
 
-            const desiredName = buildRawOutputJpegFilename(item.filename);
             const finalName = resolveNonCollidingFilename(desiredName, existingNames);
             existingNames.add(finalName.toLowerCase());
 
@@ -787,6 +853,29 @@ const RawConverterModalImpl: React.FC<RawConverterModalProps> = ({
         await Promise.all(Array.from({ length: workerCount }, () => worker()));
       } finally {
         flushConversionUpdates(true);
+        const cancelled = abortRef.current;
+        completeBackgroundJob(rawJob.id, {
+          status: cancelled ? 'cancelled' : errorCount > 0 && doneCount === 0 ? 'error' : 'completed',
+          done: doneCount,
+          errorCount,
+          message: cancelled
+            ? `Stopped after ${doneCount} / ${totalCount}`
+            : `Converted ${doneCount} file${doneCount === 1 ? '' : 's'}${errorCount > 0 ? ` · ${errorCount} failed` : ''}`,
+        });
+        pushHoverNotification({
+          id: `done_${rawJob.id}`,
+          title: cancelled
+            ? 'RAW conversion cancelled'
+            : errorCount > 0 && doneCount === 0
+            ? 'RAW conversion failed'
+            : 'RAW conversion complete',
+          message: `${doneCount} of ${totalCount} converted to ${folderLabel}`,
+          tone: cancelled ? 'warning' : errorCount > 0 && doneCount === 0 ? 'error' : 'success',
+          kind: 'raw-convert',
+          durationMs: 5500,
+          outputDir: fullOutputPath,
+          jobId: rawJob.id,
+        });
         setIsConverting(false);
       }
     },

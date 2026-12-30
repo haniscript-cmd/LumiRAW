@@ -37,12 +37,22 @@ export function readJpegExifOrientationTag(bytes: Uint8Array): number {
   const len = bytes.byteLength;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let pos = 2;
-  while (pos + 4 < len) {
+  while (pos + 2 < len) {
     if (bytes[pos] !== 0xff) break;
     while (pos < len && bytes[pos] === 0xff) pos++;
-    if (pos + 2 >= len) break;
+    if (pos >= len) break;
     const marker = bytes[pos];
     if (marker === 0xda || marker === 0xd9) break; // SOS / EOI
+    if (marker === 0x00) {
+      pos++;
+      continue;
+    }
+    // Standalone markers with no length payload (TEM, RST0..RST7, SOI)
+    if ((marker >= 0xd0 && marker <= 0xd8) || marker === 0x01) {
+      pos++;
+      continue;
+    }
+    if (pos + 2 >= len) break;
     const segLen = view.getUint16(pos + 1, false);
     if (segLen < 2 || pos + 1 + segLen > len) break;
 
@@ -74,10 +84,10 @@ export function readJpegExifOrientationTag(bytes: Uint8Array): number {
         const tag = view.getUint16(entry, le);
         if (tag === 0x0112) {
           const val = view.getUint16(entry + 8, le);
-          if (val >= 1 && val <= 8) return val;
+          if (val >= 2 && val <= 8) return val;
         }
       }
-      return 1;
+      // Continue scanning in case another APP1 Exif segment exists later
     }
     pos += 1 + segLen;
   }

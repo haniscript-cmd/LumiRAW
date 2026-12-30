@@ -93,6 +93,7 @@ contextBridge.exposeInMainWorld('lumiNative', Object.freeze({
     extractThumb: (filePath) => ipcRenderer.invoke('raw:extractThumb', filePath),
     getFullResPreview: (filePath) => ipcRenderer.invoke('raw:getFullResPreview', filePath),
     readRawForDecode: (filePath) => ipcRenderer.invoke('raw:readRawForDecode', filePath),
+    convertToJpegDisk: (payload) => ipcRenderer.invoke('raw:convertToJpegDisk', payload),
   }),
   dev: Object.freeze({
     openDevTools: () => ipcRenderer.invoke('dev:openDevTools'),
