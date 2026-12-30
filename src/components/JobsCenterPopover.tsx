@@ -97,7 +97,23 @@ export const JobsCenterPopover: React.FC<JobsCenterPopoverProps> = ({
     getBackgroundJobsSnapshot
   );
   const [open, setOpen] = useState(false);
+  const [drawerMounted, setDrawerMounted] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      setDrawerMounted(true);
+      return;
+    }
+    if (!drawerMounted) return;
+    const reduce =
+      typeof document !== 'undefined' &&
+      (document.documentElement.classList.contains('reduce-motion') ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const delay = reduce ? 0 : 155;
+    const timer = window.setTimeout(() => setDrawerMounted(false), delay);
+    return () => window.clearTimeout(timer);
+  }, [open, drawerMounted]);
 
   useEffect(() => {
     if (!open) return;
@@ -167,12 +183,15 @@ export const JobsCenterPopover: React.FC<JobsCenterPopoverProps> = ({
       </button>
 
       {/* Activity & Jobs Dropdown Popover */}
-      {open && (
+      {drawerMounted && (
         <div
           role="dialog"
           aria-label="Activity and Background Jobs"
           data-testid="jobs-center-popover"
-          className="absolute right-0 top-9 z-50 w-80 max-w-[90vw] rounded-xl bg-[var(--st-bg-panel,#141518)] border border-[var(--st-border,#2a2d34)] shadow-2xl overflow-hidden"
+          data-state={open ? 'open' : 'closed'}
+          className={`absolute right-0 top-9 z-50 w-80 max-w-[90vw] rounded-xl bg-[var(--st-bg-panel,#141518)] border border-[var(--st-border,#2a2d34)] shadow-2xl overflow-hidden ${
+            open ? 'st-jobs-drawer-enter' : 'st-jobs-drawer-exit'
+          }`}
         >
           <div className="px-3 py-2 border-b border-[var(--st-border,#2a2d34)] flex items-center justify-between gap-2 bg-[var(--st-bg-bar,#101114)]">
             <div className="flex items-center gap-2 min-w-0">
@@ -317,11 +336,14 @@ export const JobsCenterPopover: React.FC<JobsCenterPopoverProps> = ({
             <div
               key={notif.id}
               data-testid="hover-notification-card"
+              data-exiting={notif.exiting ? 'true' : 'false'}
               role="status"
               onClick={() => handleClickNotification(notif)}
               className={`pointer-events-auto rounded-lg bg-[var(--st-bg-panel,#16181c)] border border-[var(--st-border,#2a2d34)] border-l-2 ${getToneAccentClass(
                 notif.tone
-              )} shadow-xl px-3 py-2.5 flex items-start gap-2.5 cursor-pointer hover:bg-[var(--st-bg-elevated,#1d2026)] transition-colors`}
+              )} shadow-xl px-3 py-2.5 flex items-start gap-2.5 cursor-pointer hover:bg-[var(--st-bg-elevated,#1d2026)] transition-colors ${
+                notif.exiting ? 'st-toast-exit' : 'st-toast-enter'
+              }`}
             >
               <div className="mt-0.5 shrink-0">
                 {notif.tone === 'error' ? (

@@ -15,6 +15,7 @@ import {
   pushHoverNotification,
   subscribeBackgroundJobs,
   updateBackgroundJob,
+  HOVER_NOTIFICATION_EXIT_MS,
 } from './backgroundJobs';
 import { getActiveThemeAccentHex } from './themeSystem';
 import { computeOptimalRawWorkerCount } from './rawConverter';
@@ -123,8 +124,26 @@ describe('backgroundJobs store', () => {
     assert.equal(getBackgroundJobsSnapshot().notifications.length, 4);
     assert.equal(getBackgroundJobsSnapshot().notifications[0].title, 'Updated Toast 6');
 
-    dismissHoverNotification('n_6');
+    dismissHoverNotification('n_6', true);
     assert.equal(getBackgroundJobsSnapshot().notifications.length, 3);
+  });
+
+  it('transitions hover notification through exiting=true before removing for smooth exit animation', async () => {
+    pushHoverNotification({
+      id: 'n_exit_test',
+      title: 'Export Finished',
+      tone: 'success',
+      durationMs: 10000,
+    });
+    assert.equal(getBackgroundJobsSnapshot().notifications[0].exiting, false);
+
+    dismissHoverNotification('n_exit_test');
+    const duringExit = getBackgroundJobsSnapshot().notifications;
+    assert.equal(duringExit.length, 1);
+    assert.equal(duringExit[0].exiting, true);
+
+    await new Promise((resolve) => setTimeout(resolve, HOVER_NOTIFICATION_EXIT_MS + 40));
+    assert.equal(getBackgroundJobsSnapshot().notifications.length, 0);
   });
 
   it('formats External Editor launch notifications cleanly', () => {

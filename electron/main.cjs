@@ -15,14 +15,24 @@ const os = require('os');
 const { spawn } = require('child_process');
 const { extractRawThumbnailFromDisk, extractRawFullResFromDisk } = require('./rawThumbExtractor.cjs');
 
-// Prevent native image buffer accumulation in RAM when sharp is present in the bundle
-try {
-  const sharp = require('sharp');
-  if (sharp && typeof sharp.cache === 'function') sharp.cache(false);
-  if (sharp && typeof sharp.concurrency === 'function') sharp.concurrency(2);
-} catch {
-  // sharp is optional and not installed in all builds
+// Lazy native sharp loader (optional dependency; keeps cache off to prevent RAM buildup)
+let sharpInstance = null;
+let sharpLoadAttempted = false;
+function getSharp() {
+  if (sharpLoadAttempted) return sharpInstance;
+  sharpLoadAttempted = true;
+  try {
+    const mod = require('sharp');
+    if (mod && typeof mod.cache === 'function') mod.cache(false);
+    if (mod && typeof mod.concurrency === 'function') mod.concurrency(2);
+    sharpInstance = mod;
+  } catch {
+    sharpInstance = null;
+  }
+  return sharpInstance;
 }
+// Eagerly initialize when present so first RAW conversion pays zero load latency
+getSharp();
 
 const GITHUB_UPDATE_OWNER = 'haniscript-cmd';
 const GITHUB_UPDATE_REPO = 'LumiRAW';
@@ -1879,9 +1889,10 @@ ipcMain.handle('raw:convertToJpegDisk', async (_event, payload) => {
     }
 
     let outBuffer = inputBuffer;
-    if (sharp) {
+    const sharpMod = getSharp();
+    if (sharpMod) {
       try {
-        let pipeline = sharp(inputBuffer, { failOn: 'none' }).rotate();
+        let pipeline = sharpMod(inputBuffer, { failOn: 'none' }).rotate();
         if (targetLongEdge > 0) {
           pipeline = pipeline.resize({
             width: targetLongEdge,
@@ -1909,7 +1920,11 @@ ipcMain.handle('raw:convertToJpegDisk', async (_event, payload) => {
       }
     } else if (targetLongEdge > 0) {
       // Without sharp, defer resizing to renderer canvas pipeline
-      return { ok: false, needsRendererResize: true, error: 'Resize requires sharp or canvas' };
+      return {
+        ok: false,
+        needsRendererResize: true,
+        error: 'sharp native module unavailable; falling back to canvas resize',
+      };
     }
 
     await fs.promises.writeFile(outPath, outBuffer);

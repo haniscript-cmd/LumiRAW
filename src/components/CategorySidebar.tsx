@@ -85,6 +85,7 @@ interface CategorySidebarProps {
   onSelectQuickViewTag: (categoryId: string) => void;
   onToggleExcludeCategoryFilter?: (categoryId: string) => void;
   onClearCategoryFilter: () => void;
+  onSelectAllCategories?: () => void;
   ratingFilter?: RatingFilter;
   onChangeRatingFilter?: (next: RatingFilter) => void;
   exifFacetFilter?: ExifFacetFilter;
@@ -139,6 +140,7 @@ interface CategorySidebarProps {
   onClearCreatingNested?: () => void;
   onResyncAllSources?: () => void;
   onRelocateSource?: (sourceId: string) => void;
+  onToggleSourceEnabled?: (sourceId: string) => void;
   onFolderContextMenu?: (e: React.MouseEvent, source: ProjectSource, selectedSources?: ProjectSource[]) => void;
   onFolderAreaContextMenu?: (e: React.MouseEvent) => void;
   onMoveFolder?: (draggedId: string, targetParentId: string | null) => void;
@@ -174,6 +176,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
   onSelectQuickViewTag,
   onToggleExcludeCategoryFilter,
   onClearCategoryFilter,
+  onSelectAllCategories,
   ratingFilter = null,
   onChangeRatingFilter,
   exifFacetFilter = null,
@@ -228,6 +231,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
   onClearCreatingNested,
   onResyncAllSources,
   onRelocateSource,
+  onToggleSourceEnabled,
   onFolderContextMenu,
   onFolderAreaContextMenu,
   onMoveFolder,
@@ -599,6 +603,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
             onClearCreatingNested={onClearCreatingNested}
             onResyncAllSources={onResyncAllSources}
             onRelocateSource={onRelocateSource}
+            onToggleSourceEnabled={onToggleSourceEnabled}
             onFolderContextMenu={onFolderContextMenu}
             onFolderAreaContextMenu={onFolderAreaContextMenu}
           />
@@ -1412,6 +1417,12 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
 
       {/* Scrollable Categories List */}
       <div
+        data-testid="people-tags-list-area"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && (selectedCategoryIds.length > 0 || excludedCategoryIds.length > 0)) {
+            onClearCategoryFilter();
+          }
+        }}
         onContextMenu={(e) => {
           if (onSidebarEmptyContextMenu) {
             e.preventDefault();
@@ -1741,11 +1752,43 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
       {/* Fixed h-8 footer aligned flush with center workspace bottom EXIF status bar */}
       <div
         data-testid="sidebar-tags-hint"
-        className="h-8 px-3.5 border-t border-neutral-800/80 bg-[#0F1012] flex items-center text-[10.5px] text-neutral-500 tabular-nums shrink-0 truncate"
+        className="h-8 px-3 border-t border-neutral-800/80 bg-[#0F1012] flex items-center justify-between gap-2 text-[10.5px] text-neutral-500 tabular-nums shrink-0"
       >
-        {activeTopTab === 'folders'
-          ? `${sources.length} ${sources.length === 1 ? 'folder' : 'folders'} • ${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}`
-          : `${categories.length} ${categories.length === 1 ? 'tag' : 'tags'} • Alt+Ctrl to add`}
+        {activeTopTab === 'folders' ? (
+          <span className="truncate">
+            {`${sources.length} ${sources.length === 1 ? 'folder' : 'folders'} • ${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}`}
+          </span>
+        ) : selectedCategoryIds.length > 0 ? (
+          <>
+            <span className="text-[10.5px] text-neutral-400 truncate">
+              {selectedCategoryIds.length} selected
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onSelectAllCategories && (
+                <button
+                  type="button"
+                  data-testid="people-tags-select-all-btn"
+                  onClick={onSelectAllCategories}
+                  className="px-1.5 py-0.5 rounded bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[10px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Select All
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="people-tags-deselect-all-btn"
+                onClick={onClearCategoryFilter}
+                className="px-1.5 py-0.5 rounded bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[10px] font-medium text-neutral-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Deselect All
+              </button>
+            </div>
+          </>
+        ) : (
+          <span className="truncate">
+            {`${categories.length} ${categories.length === 1 ? 'tag' : 'tags'} • Alt+Ctrl to add`}
+          </span>
+        )}
       </div>
     </aside>
   );

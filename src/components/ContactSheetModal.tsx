@@ -24,6 +24,7 @@ import {
   AspectRatioPresetId,
   Category,
   ContactSheetCellCrop,
+  ContactSheetLayoutMode,
   ContactSheetPage,
   ContactSheetSlideOverride,
   ContactSheetWatermarkConfig,
@@ -38,6 +39,8 @@ import {
 import {
   ASPECT_RATIO_PRESETS,
   applyGridPresetToSlideOverride,
+  applyJustifiedGlobal,
+  applyJustifiedSingleSlide,
   applySmartGridGlobal,
   applySmartGridSingleSlide,
   buildContactSheetPages,
@@ -59,6 +62,7 @@ import {
 import {
   buildSlideCompositeThumbKey,
   canvasToJpegBlob,
+  computeJustifiedSheetCellRects,
   computeSheetCellRects,
   ensurePhotosBaseDimensionsLoaded,
   getCachedFullResTile,
@@ -100,6 +104,7 @@ import {
   subscribeBackgroundJobs,
 } from '../utils/backgroundJobs';
 import { startPersistentContactSheetJob } from '../utils/backgroundJobRunners';
+import { SlidingIndicator } from './SlidingIndicator';
 
 const WATERMARK_STORAGE_KEY = 'lumiraw_contact_sheet_watermark_v1';
 
@@ -442,8 +447,10 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     }
   }, [watermark]);
   const stampExactExtension = true;
-  const [smartGridEnabled, setSmartGridEnabled] = useState(false);
+  const [layoutModeTab, setLayoutModeTab] = useState<ContactSheetLayoutMode>('matrix');
   const [smartGridMaxPerSlide, setSmartGridMaxPerSlide] = useState<number>(6);
+  const [justifiedMinPerSlide, setJustifiedMinPerSlide] = useState<number>(2);
+  const [justifiedMaxPerSlide, setJustifiedMaxPerSlide] = useState<number>(6);
   const [localCategoryFilter, setLocalCategoryFilter] = useState<string[]>([]);
   const [localCameraFilter, setLocalCameraFilter] = useState<string[]>([]);
   const [localRatingFilter, setLocalRatingFilter] = useState<number[]>([]);
@@ -673,8 +680,10 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     setShowFilenameOnSheet(true);
     setFilenameStyle('blur');
     setExportResolutionIdx(DEFAULT_EXPORT_RESOLUTION_INDEX);
-    setSmartGridEnabled(false);
+    setLayoutModeTab('matrix');
     setSmartGridMaxPerSlide(6);
+    setJustifiedMinPerSlide(2);
+    setJustifiedMaxPerSlide(6);
     setSheetZoom(1);
     setSheetPan({ x: 0, y: 0 });
     setSelectedCellIndex(0);
@@ -889,6 +898,35 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       defaultFitMode: globalFitMode,
     };
 
+    const buildPagesForSingleBucket = (
+      bucketPhotos: PhotoAsset[],
+      catId: string,
+      catName: string,
+      catColor: string,
+      filenamePrefix: string,
+      overrideSource: Record<string, ContactSheetSlideOverride> = slideOverrides
+    ): ContactSheetPage[] => {
+      if (bucketPhotos.length === 0) return [];
+      const syntheticCat: Category = { id: catId, name: catName, color: catColor, createdAt: 0 };
+      const taggedPhotos = bucketPhotos.map((p) =>
+        p.categoryIds.includes(catId) ? p : { ...p, categoryIds: [catId] }
+      );
+      const built = buildContactSheetPages(
+        taggedPhotos,
+        [syntheticCat],
+        [catId],
+        globalGridPreset,
+        false,
+        { ...opts, slideOverrides: overrideSource }
+      );
+      const origById = new Map(bucketPhotos.map((p) => [p.id, p]));
+      return built.map((pg, i) => ({
+        ...pg,
+        photos: pg.photos.map((p) => origById.get(p.id) || p),
+        outputFilename: `${filenamePrefix}_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
+      }));
+    };
+
     // 1. Selected (dragged photos)
     if (scopeMode === 'selected' && scopedPhotoIds && scopedPhotoIds.length > 0) {
       const scopedSet = new Set(scopedPhotoIds);
@@ -896,38 +934,26 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         .filter((p) => scopedSet.has(p.id))
         .map((p) => (p.rejected ? { ...p, rejected: false } : p));
       if (scopedPhotos.length > 0) {
-        const scopedBuilt = buildContactSheetPages(
+        return buildPagesForSingleBucket(
           scopedPhotos,
-          [],
-          [],
-          globalGridPreset,
-          true,
-          { ...opts, slideOverrides: {} }
+          'dropped_selection',
+          `Selected (${scopedPhotos.length})`,
+          '#94BA46',
+          'Selected'
         );
-        return scopedBuilt.map((pg, i) => ({
-          ...pg,
-          categoryId: 'dropped_selection',
-          categoryName: `Selected (${scopedPhotos.length})`,
-          categoryColor: '#94BA46',
-          slideKey: `dropped_selection_sheet_${i + 1}`,
-          outputFilename: `Selected_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
-        }));
       }
     }
 
     // 2. All non-rejected photos in project
     if (scopeMode === 'all') {
       const allNonRejected = photos.filter((p) => !p.rejected);
-      if (allNonRejected.length === 0) return [];
-      const builtAll = buildContactSheetPages(allNonRejected, [], [], globalGridPreset, true, opts);
-      return builtAll.map((pg, i) => ({
-        ...pg,
-        categoryId: 'all_photos',
-        categoryName: 'All Photos',
-        categoryColor: '#94BA46',
-        slideKey: `all_photos_sheet_${i + 1}`,
-        outputFilename: `All_Photos_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
-      }));
+      return buildPagesForSingleBucket(
+        allNonRejected,
+        'all_photos',
+        'All Photos',
+        '#94BA46',
+        'All_Photos'
+      );
     }
 
     // 3. Folder scope (hierarchical non-empty folders)
@@ -941,25 +967,16 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       for (const src of targetSources) {
         const folderPhotos = photos.filter((p) => !p.rejected && p.sourceId === src.id);
         if (folderPhotos.length === 0) continue;
-        const builtFolder = buildContactSheetPages(
-          folderPhotos,
-          [],
-          [],
-          globalGridPreset,
-          true,
-          opts
-        );
         const safeName = sanitizeSegment(src.name, 'Folder');
-        builtFolder.forEach((pg, i) => {
-          folderPages.push({
-            ...pg,
-            categoryId: `folder:${src.id}`,
-            categoryName: src.name,
-            categoryColor: '#94BA46',
-            slideKey: `folder_${src.id}_sheet_${i + 1}`,
-            outputFilename: `${safeName}_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
-          });
-        });
+        folderPages.push(
+          ...buildPagesForSingleBucket(
+            folderPhotos,
+            `folder:${src.id}`,
+            src.name,
+            '#94BA46',
+            safeName
+          )
+        );
       }
       if (folderPages.length > 0) return folderPages;
     }
@@ -979,18 +996,16 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
           return key === camName;
         });
         if (camPhotos.length === 0) continue;
-        const builtCam = buildContactSheetPages(camPhotos, [], [], globalGridPreset, true, opts);
         const safeName = sanitizeSegment(camName, 'Camera');
-        builtCam.forEach((pg, i) => {
-          camPages.push({
-            ...pg,
-            categoryId: `camera:${camName}`,
-            categoryName: camName,
-            categoryColor: '#38BDF8',
-            slideKey: `camera_${safeName}_sheet_${i + 1}`,
-            outputFilename: `${safeName}_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
-          });
-        });
+        camPages.push(
+          ...buildPagesForSingleBucket(
+            camPhotos,
+            `camera:${camName}`,
+            camName,
+            '#38BDF8',
+            safeName
+          )
+        );
       }
       return camPages;
     }
@@ -1008,18 +1023,10 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
           (p) => !p.rejected && Math.max(0, Math.min(5, Math.round(p.rating || 0))) === r
         );
         if (rPhotos.length === 0) continue;
-        const builtR = buildContactSheetPages(rPhotos, [], [], globalGridPreset, true, opts);
         const safeName = sanitizeSegment(label, 'Rating');
-        builtR.forEach((pg, i) => {
-          ratingPages.push({
-            ...pg,
-            categoryId: `rating:${r}`,
-            categoryName: label,
-            categoryColor: '#FBBF24',
-            slideKey: `rating_${r}_sheet_${i + 1}`,
-            outputFilename: `${safeName}_Sheet_${String(i + 1).padStart(2, '0')}.jpg`,
-          });
-        });
+        ratingPages.push(
+          ...buildPagesForSingleBucket(rPhotos, `rating:${r}`, label, '#FBBF24', safeName)
+        );
       }
       return ratingPages;
     }
@@ -1271,12 +1278,15 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       const relX = Math.max(0, Math.min(rect.width - 1, clientX - rect.left));
       const relY = Math.max(0, Math.min(rect.height - 1, clientY - rect.top));
 
-      const cellRects = computeSheetCellRects(
-        rect.width,
-        rect.height,
-        activeGridPreset,
-        Boolean(currentPage?.autoPackRows)
-      );
+      const cellRects =
+        currentPage?.layoutMode === 'justified'
+          ? computeJustifiedSheetCellRects(rect.width, rect.height, currentPage.photos, 0)
+          : computeSheetCellRects(
+              rect.width,
+              rect.height,
+              activeGridPreset,
+              Boolean(currentPage?.autoPackRows)
+            );
 
       for (const cr of cellRects) {
         if (
@@ -1306,7 +1316,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         insideCanvas,
       };
     },
-    [activeGridPreset, currentPage?.autoPackRows]
+    [activeGridPreset, currentPage?.autoPackRows, currentPage?.layoutMode, currentPage?.photos]
   );
 
   // Global mousemove / mouseup during Shift+Drag cell swap
@@ -1690,57 +1700,84 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     }
   };
 
-  const handleApplySmartGrid = async () => {
+  const handleApplySmartGridCurrentSlide = async () => {
+    if (!currentPage) return;
+    pushUndoSnapshot();
+    const allSlidePhotos = pages.flatMap((pg) => pg.photos);
+    await ensurePhotosBaseDimensionsLoaded(allSlidePhotos);
+
+    const safeMax = Math.max(1, Math.min(25, Math.round(smartGridMaxPerSlide) || 6));
+    const { nextOverrides } = applySmartGridSingleSlide(
+      currentPage,
+      pages,
+      slideOverrides,
+      true,
+      safeMax
+    );
+    updateSlideOverrides(nextOverrides);
+    setLayoutModeTab('smart');
+    setSelectedCellIndices(new Set());
+  };
+
+  const handleApplySmartGridAllSlides = async () => {
     if (pages.length === 0) return;
     pushUndoSnapshot();
     const allSlidePhotos = pages.flatMap((pg) => pg.photos);
     await ensurePhotosBaseDimensionsLoaded(allSlidePhotos);
 
-    if (applyGridGlobally || !currentPage) {
-      const { nextOverrides, firstOptimalAspect, firstOptimalGrid } = applySmartGridGlobal(
-        pages,
-        smartGridMaxPerSlide
-      );
-      updateSlideOverrides(nextOverrides);
-      const activeKey = currentPage?.slideKey;
-      const activeOv = (activeKey && nextOverrides[activeKey]) || undefined;
-      const chosenAspect = activeOv?.aspectPreset || firstOptimalAspect;
-      const chosenGrid = activeOv?.gridPreset || firstOptimalGrid;
+    const safeMax = Math.max(1, Math.min(25, Math.round(smartGridMaxPerSlide) || 6));
+    const { nextOverrides, firstOptimalAspect, firstOptimalGrid } = applySmartGridGlobal(
+      pages,
+      safeMax
+    );
+    updateSlideOverrides(nextOverrides);
+    const activeKey = currentPage?.slideKey;
+    const activeOv = (activeKey && nextOverrides[activeKey]) || undefined;
+    const chosenAspect = activeOv?.aspectPreset || firstOptimalAspect;
+    const chosenGrid = activeOv?.gridPreset || firstOptimalGrid;
 
-      if (chosenAspect && applyAspectGlobally) {
-        setGlobalAspectId(chosenAspect.id);
-      }
-      if (chosenGrid) {
-        setGlobalGridId(chosenGrid.id);
-        if (chosenGrid.id === 'custom') {
-          setCustomGridCols(chosenGrid.cols);
-          setCustomGridRows(chosenGrid.rows);
-        }
-      }
-    } else {
-      const { nextOverrides, optimalGrid } = applySmartGridSingleSlide(
-        currentPage,
-        pages,
-        slideOverrides,
-        true,
-        smartGridMaxPerSlide
-      );
-      updateSlideOverrides(nextOverrides);
-      if (optimalGrid.id === 'custom') {
-        setCustomGridCols(optimalGrid.cols);
-        setCustomGridRows(optimalGrid.rows);
+    if (chosenAspect && applyAspectGlobally) {
+      setGlobalAspectId(chosenAspect.id);
+    }
+    if (chosenGrid) {
+      setGlobalGridId(chosenGrid.id);
+      if (chosenGrid.id === 'custom') {
+        setCustomGridCols(chosenGrid.cols);
+        setCustomGridRows(chosenGrid.rows);
       }
     }
-    setSmartGridEnabled(true);
+    setLayoutModeTab('smart');
     setSelectedCellIndices(new Set());
   };
 
-  const handleToggleSmartGridSwitch = async () => {
-    if (!smartGridEnabled) {
-      await handleApplySmartGrid();
-    } else {
-      setSmartGridEnabled(false);
-    }
+  const handleApplyJustifiedCurrentSlide = async () => {
+    if (!currentPage) return;
+    pushUndoSnapshot();
+    await ensurePhotosBaseDimensionsLoaded(pages.flatMap((pg) => pg.photos));
+    const safeMin = Math.max(1, Math.min(25, Math.round(justifiedMinPerSlide) || 1));
+    const safeMax = Math.max(safeMin, Math.min(25, Math.round(justifiedMaxPerSlide) || 6));
+    const nextOverrides = applyJustifiedSingleSlide(
+      currentPage,
+      pages,
+      slideOverrides,
+      safeMin,
+      safeMax
+    );
+    updateSlideOverrides(nextOverrides);
+    setLayoutModeTab('justified');
+    setSelectedCellIndices(new Set());
+  };
+
+  const handleApplyJustifiedAllSlides = async () => {
+    if (pages.length === 0) return;
+    pushUndoSnapshot();
+    await ensurePhotosBaseDimensionsLoaded(pages.flatMap((pg) => pg.photos));
+    const safeMin = Math.max(1, Math.min(25, Math.round(justifiedMinPerSlide) || 1));
+    const safeMax = Math.max(safeMin, Math.min(25, Math.round(justifiedMaxPerSlide) || 6));
+    const nextOverrides = applyJustifiedGlobal(pages, safeMin, safeMax);
+    updateSlideOverrides(nextOverrides);
+    setLayoutModeTab('justified');
+    setSelectedCellIndices(new Set());
   };
 
   const handleApplySmartGridToSelectedCells = async () => {
@@ -1759,6 +1796,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       setCustomGridCols(optimalGrid.cols);
       setCustomGridRows(optimalGrid.rows);
     }
+    setLayoutModeTab('smart');
     setSelectedCellIndices(new Set());
     setSelectedCellIndex(0);
     setActivePageIndex(newSlideIndexInAllPages);
@@ -1766,29 +1804,42 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
   const applyGridChoice = (preset: GridPreset) => {
     pushUndoSnapshot();
+    setLayoutModeTab('matrix');
     if (applyGridGlobally || !currentPage) {
       setGlobalGridId(preset.id);
-      updateSlideOverrides((prev) =>
-        applyGridPresetToSlideOverride(
+      updateSlideOverrides((prev) => {
+        const updated = applyGridPresetToSlideOverride(
           currentPage || undefined,
           preset,
           pages,
           prev,
           preset,
           true
-        )
-      );
+        );
+        const cleared: Record<string, ContactSheetSlideOverride> = {};
+        for (const [k, ov] of Object.entries(updated)) {
+          cleared[k] = { ...ov, layoutMode: 'matrix' };
+        }
+        return cleared;
+      });
     } else {
-      updateSlideOverrides((prev) =>
-        applyGridPresetToSlideOverride(
+      updateSlideOverrides((prev) => {
+        const updated = applyGridPresetToSlideOverride(
           currentPage,
           preset,
           pages,
           prev,
           globalGridPreset,
           false
-        )
-      );
+        );
+        return {
+          ...updated,
+          [currentPage.slideKey]: {
+            ...updated[currentPage.slideKey],
+            layoutMode: 'matrix',
+          },
+        };
+      });
     }
   };
 
@@ -2236,7 +2287,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       id: 'cs-smart-grid-slide',
       label: 'Smart Grid This Slide',
       icon: <Sparkles className="w-3.5 h-3.5 text-amber-400" />,
-      onSelect: handleApplySmartGrid,
+      onSelect: handleApplySmartGridCurrentSlide,
     });
 
     if (multiCount > 0) {
@@ -3092,116 +3143,315 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
               </div>
             </div>
 
-            {/* Grid Matrix */}
-            <div className="p-1.5 rounded-lg bg-[#0F1012] border border-neutral-800/80 space-y-1">
-              <div className="text-[10.5px] font-semibold text-neutral-200 px-0.5">
-                Grid Matrix
-              </div>
-
-              <div className="grid grid-cols-3 gap-1">
-                {GRID_PRESETS.map((g) => {
-                  const active =
-                    activeGridPreset.id === g.id &&
-                    activeGridPreset.cols === g.cols &&
-                    activeGridPreset.rows === g.rows;
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => applyGridChoice(g)}
-                      className={`py-0.5 rounded-md border text-[11px] font-medium tabular-nums transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-amber-500/12 border-amber-400/70 text-white'
-                          : 'bg-[#141518] border-neutral-800/90 text-neutral-300 hover:border-neutral-700'
-                      }`}
-                    >
-                      {g.cols}×{g.rows}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="pt-0.5 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    data-testid="custom-grid-preset-btn"
-                    onClick={() =>
-                      applyGridChoice(buildCustomGridPreset(customGridCols, customGridRows))
-                    }
-                    className={`text-[10.5px] font-medium transition-colors cursor-pointer ${
-                      activeGridPreset.id === 'custom'
-                        ? 'text-amber-300'
-                        : 'text-neutral-300 hover:text-white'
-                    }`}
-                  >
-                    Custom Grid Matrix
-                  </button>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[10px] text-neutral-400">Apply globally</span>
-                    <PillSwitch
-                      checked={applyGridGlobally}
-                      testId="contact-sheet-grid-global-toggle"
-                      ariaLabel="Apply Grid Matrix globally to all sheets"
-                      onChange={() => {
-                        pushUndoSnapshot();
-                        setApplyGridGlobally((v) => !v);
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] text-neutral-500">Cols:</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    aria-label="Custom grid columns"
-                    value={customGridCols}
-                    onChange={(e) => {
-                      const c = Math.min(10, Math.max(1, Number(e.target.value) || 1));
-                      setCustomGridCols(c);
-                      applyGridChoice(buildCustomGridPreset(c, customGridRows));
-                    }}
-                    className="w-11 h-6 px-1 text-[11px] tabular-nums bg-[#141518] border border-neutral-800 rounded text-white text-center focus:outline-none focus:border-amber-500/70"
-                  />
-                  <button
-                    type="button"
-                    data-testid="swap-custom-grid-btn"
-                    aria-label="Swap custom grid columns and rows"
-                    title="Swap columns and rows"
-                    onClick={() => {
-                      const nextCols = customGridRows;
-                      const nextRows = customGridCols;
-                      setCustomGridCols(nextCols);
-                      setCustomGridRows(nextRows);
-                      applyGridChoice(buildCustomGridPreset(nextCols, nextRows));
-                    }}
-                    className="w-5 h-5 rounded text-neutral-400 hover:text-amber-300 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                  >
-                    <ArrowLeftRight className="w-3 h-3" />
-                  </button>
-                  <span className="text-[10px] text-neutral-500">Rows:</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    aria-label="Custom grid rows"
-                    value={customGridRows}
-                    onChange={(e) => {
-                      const r = Math.min(10, Math.max(1, Number(e.target.value) || 1));
-                      setCustomGridRows(r);
-                      applyGridChoice(buildCustomGridPreset(customGridCols, r));
-                    }}
-                    className="w-11 h-6 px-1 text-[11px] tabular-nums bg-[#141518] border border-neutral-800 rounded text-white text-center focus:outline-none focus:border-amber-500/70"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Display & Smart Grid */}
+            {/* Cell Layout: 3-Way Segmented Slider (Matrix | Smart Grid | Justified) */}
             <div
               data-testid="smart-grid-panel"
+              className="p-2 rounded-lg bg-[#0F1012] border border-neutral-800/80 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <span className="text-[10.5px] font-semibold text-neutral-200">
+                  Cell Layout
+                </span>
+                <span className="text-[9.5px] font-medium text-neutral-500">
+                  {currentPage?.layoutMode === 'justified'
+                    ? 'Active: Justified'
+                    : currentPage?.layoutMode === 'smart'
+                    ? 'Active: Smart Grid'
+                    : 'Active: Matrix'}
+                </span>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Cell Layout mode"
+                data-testid="cell-layout-mode-slider"
+                className="relative grid grid-cols-3 bg-[#141518] border border-neutral-800 rounded-md p-0.5"
+              >
+                <SlidingIndicator
+                  activeSelector='button[aria-selected="true"]'
+                  dependencyKey={layoutModeTab}
+                  className="rounded bg-[#1B1D21] border border-neutral-700/75"
+                />
+                {(
+                  [
+                    { id: 'matrix', label: 'Matrix' },
+                    { id: 'smart', label: 'Smart Grid' },
+                    { id: 'justified', label: 'Justified' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    role="tab"
+                    data-testid={`cell-layout-tab-${mode.id}`}
+                    aria-selected={layoutModeTab === mode.id}
+                    onClick={() => setLayoutModeTab(mode.id)}
+                    className={`relative z-10 py-1 rounded text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      layoutModeTab === mode.id
+                        ? 'text-white'
+                        : 'text-neutral-400 hover:text-neutral-200'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Mode 1: Matrix */}
+              {layoutModeTab === 'matrix' && (
+                <div className="space-y-1.5 pt-0.5">
+                  <div className="grid grid-cols-3 gap-1">
+                    {GRID_PRESETS.map((g) => {
+                      const active =
+                        currentPage?.layoutMode !== 'justified' &&
+                        activeGridPreset.id === g.id &&
+                        activeGridPreset.cols === g.cols &&
+                        activeGridPreset.rows === g.rows;
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => applyGridChoice(g)}
+                          className={`py-0.5 rounded-md border text-[11px] font-medium tabular-nums transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-amber-500/12 border-amber-400/70 text-white'
+                              : 'bg-[#141518] border-neutral-800/90 text-neutral-300 hover:border-neutral-700'
+                          }`}
+                        >
+                          {g.cols}×{g.rows}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-0.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        data-testid="custom-grid-preset-btn"
+                        onClick={() =>
+                          applyGridChoice(buildCustomGridPreset(customGridCols, customGridRows))
+                        }
+                        className={`text-[10.5px] font-medium transition-colors cursor-pointer ${
+                          activeGridPreset.id === 'custom' &&
+                          currentPage?.layoutMode !== 'justified'
+                            ? 'text-amber-300'
+                            : 'text-neutral-300 hover:text-white'
+                        }`}
+                      >
+                        Custom Grid Matrix
+                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[10px] text-neutral-400">Apply globally</span>
+                        <PillSwitch
+                          checked={applyGridGlobally}
+                          testId="contact-sheet-grid-global-toggle"
+                          ariaLabel="Apply Grid Matrix globally to all sheets"
+                          onChange={() => {
+                            pushUndoSnapshot();
+                            setApplyGridGlobally((v) => !v);
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] text-neutral-500">Cols:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        aria-label="Custom grid columns"
+                        value={customGridCols}
+                        onChange={(e) => {
+                          const c = Math.min(10, Math.max(1, Number(e.target.value) || 1));
+                          setCustomGridCols(c);
+                          applyGridChoice(buildCustomGridPreset(c, customGridRows));
+                        }}
+                        className="w-11 h-6 px-1 text-[11px] tabular-nums bg-[#141518] border border-neutral-800 rounded text-white text-center focus:outline-none focus:border-amber-500/70"
+                      />
+                      <button
+                        type="button"
+                        data-testid="swap-custom-grid-btn"
+                        aria-label="Swap custom grid columns and rows"
+                        title="Swap columns and rows"
+                        onClick={() => {
+                          const nextCols = customGridRows;
+                          const nextRows = customGridCols;
+                          setCustomGridCols(nextCols);
+                          setCustomGridRows(nextRows);
+                          applyGridChoice(buildCustomGridPreset(nextCols, nextRows));
+                        }}
+                        className="w-5 h-5 rounded text-neutral-400 hover:text-amber-300 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                      >
+                        <ArrowLeftRight className="w-3 h-3" />
+                      </button>
+                      <span className="text-[10px] text-neutral-500">Rows:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10}
+                        aria-label="Custom grid rows"
+                        value={customGridRows}
+                        onChange={(e) => {
+                          const r = Math.min(10, Math.max(1, Number(e.target.value) || 1));
+                          setCustomGridRows(r);
+                          applyGridChoice(buildCustomGridPreset(customGridCols, r));
+                        }}
+                        className="w-11 h-6 px-1 text-[11px] tabular-nums bg-[#141518] border border-neutral-800 rounded text-white text-center focus:outline-none focus:border-amber-500/70"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Mode 2: Smart Grid */}
+              {layoutModeTab === 'smart' && (
+                <div className="space-y-1.5 pt-0.5">
+                  <div className="flex items-center justify-between gap-2 px-0.5">
+                    <label
+                      htmlFor="smart-grid-max-per-slide"
+                      className="text-[10.5px] text-neutral-300"
+                    >
+                      Max Photos / Slide
+                    </label>
+                    <input
+                      id="smart-grid-max-per-slide"
+                      type="number"
+                      min={1}
+                      max={25}
+                      data-testid="smart-grid-max-per-slide-input"
+                      value={smartGridMaxPerSlide}
+                      onChange={(e) =>
+                        setSmartGridMaxPerSlide(
+                          Math.min(25, Math.max(1, Number(e.target.value) || 1))
+                        )
+                      }
+                      className="w-12 h-6 px-1 text-[11px] tabular-nums bg-[#141518] border border-neutral-800 rounded text-white text-center focus:outline-none focus:border-amber-500/70"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="apply-smart-grid-this-slide-btn"
+                      onClick={() => void handleApplySmartGridCurrentSlide()}
+                      className="py-1 px-2 rounded-md bg-[#1B1D21] hover:bg-neutral-800 border border-neutral-700/80 text-neutral-200 text-[10.5px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
+                      <span>Apply to this slide</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="apply-smart-grid-all-slides-btn"
+                      onClick={() => void handleApplySmartGridAllSlides()}
+                      className="py-1 px-2 rounded-md bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/45 text-amber-200 text-[10.5px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
+                      <span>Apply to all slides</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="apply-smart-grid-selected-btn"
+                    disabled={selectedCellIndices.size === 0}
+                    onClick={() => void handleApplySmartGridToSelectedCells()}
+                    title="Ctrl+Click collage cells to select them, then extract into a Smart Grid slide"
+                    className={`w-full py-1 px-2 rounded-md border text-[10.5px] font-medium flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
+                      selectedCellIndices.size > 0
+                        ? 'bg-amber-500 hover:bg-amber-400 text-neutral-950 border-amber-400 font-semibold cursor-pointer'
+                        : 'bg-[#141518] text-neutral-500 border-neutral-800 opacity-60 cursor-not-allowed'
+                    }`}
+                  >
+                    <Grid className="w-3 h-3 shrink-0" />
+                    <span>
+                      Selected Cells
+                      {selectedCellIndices.size > 0 ? ` (${selectedCellIndices.size})` : ''}
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {/* Mode 3: Justified (Lightroom-style no-crop row justification) */}
+              {layoutModeTab === 'justified' && (
+                <div className="space-y-1.5 pt-0.5">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div className="flex items-center justify-between gap-1.5 px-1.5 py-1 rounded-md bg-[#141518] border border-neutral-800/80">
+                      <label
+                        htmlFor="justified-min-per-slide"
+                        className="text-[10px] text-neutral-400 whitespace-nowrap"
+                      >
+                        Min / Slide
+                      </label>
+                      <input
+                        id="justified-min-per-slide"
+                        type="number"
+                        min={1}
+                        max={justifiedMaxPerSlide}
+                        data-testid="justified-min-cells-input"
+                        value={justifiedMinPerSlide}
+                        onChange={(e) => {
+                          const v = Math.min(25, Math.max(1, Number(e.target.value) || 1));
+                          setJustifiedMinPerSlide(v);
+                          if (v > justifiedMaxPerSlide) setJustifiedMaxPerSlide(v);
+                        }}
+                        className="w-10 h-5 px-1 text-[11px] tabular-nums bg-[#0F1012] border border-neutral-800 rounded text-white text-center focus:outline-none focus:border-amber-500/70"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-1.5 px-1.5 py-1 rounded-md bg-[#141518] border border-neutral-800/80">
+                      <label
+                        htmlFor="justified-max-per-slide"
+                        className="text-[10px] text-neutral-400 whitespace-nowrap"
+                      >
+                        Max / Slide
+                      </label>
+                      <input
+                        id="justified-max-per-slide"
+                        type="number"
+                        min={justifiedMinPerSlide}
+                        max={25}
+                        data-testid="justified-max-cells-input"
+                        value={justifiedMaxPerSlide}
+                        onChange={(e) => {
+                          const v = Math.min(25, Math.max(1, Number(e.target.value) || 1));
+                          setJustifiedMaxPerSlide(v);
+                          if (v < justifiedMinPerSlide) setJustifiedMinPerSlide(v);
+                        }}
+                        className="w-10 h-5 px-1 text-[11px] tabular-nums bg-[#0F1012] border border-neutral-800 rounded text-white text-center focus:outline-none focus:border-amber-500/70"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="apply-justified-this-slide-btn"
+                      onClick={() => void handleApplyJustifiedCurrentSlide()}
+                      className="py-1 px-2 rounded-md bg-[#1B1D21] hover:bg-neutral-800 border border-neutral-700/80 text-neutral-200 text-[10.5px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <span>Apply to this slide</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="apply-justified-all-slides-btn"
+                      onClick={() => void handleApplyJustifiedAllSlides()}
+                      className="py-1 px-2 rounded-md bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/45 text-amber-200 text-[10.5px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <span>Apply to all slides</span>
+                    </button>
+                  </div>
+                  <p className="text-[9.5px] text-neutral-500 px-0.5 leading-snug">
+                    No-crop rows preserving every photo&apos;s aspect ratio within min–max cells per slide.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Display Options (Isolated from Cell Layout Mode) */}
+            <div
+              data-testid="contact-sheet-display-panel"
               className="p-1.5 rounded-lg bg-[#0F1012] border border-neutral-800/80 space-y-1"
             >
               {/* Show filename toggle + compact Outline/Blur style switch */}
@@ -3288,81 +3538,6 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                     }`}
                   >
                     Contain
-                  </button>
-                </div>
-              </div>
-
-              {/* Smart Grid toggle + Max Photos */}
-              <div className="pt-1.5 border-t border-neutral-800/70 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <PillSwitch
-                      checked={smartGridEnabled}
-                      testId="smart-grid-toggle"
-                      ariaLabel="Smart Grid"
-                      onChange={handleToggleSmartGridSwitch}
-                    />
-                    <span className="text-[11px] font-medium text-neutral-200">
-                      Smart Grid
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <label
-                      htmlFor="smart-grid-max-per-slide"
-                      className="text-[10px] text-neutral-400"
-                    >
-                      Max Photos:
-                    </label>
-                    <input
-                      id="smart-grid-max-per-slide"
-                      type="number"
-                      min={1}
-                      max={25}
-                      data-testid="smart-grid-max-per-slide-input"
-                      value={smartGridMaxPerSlide}
-                      onChange={(e) =>
-                        setSmartGridMaxPerSlide(
-                          Math.min(25, Math.max(1, Number(e.target.value) || 1))
-                        )
-                      }
-                      className="w-10 h-6 px-1 text-[11px] tabular-nums bg-[#141518] border border-neutral-800 rounded text-white text-center focus:outline-none focus:border-amber-500/70"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="apply-smart-grid-btn"
-                    onClick={handleApplySmartGrid}
-                    className="py-1 px-2 rounded-md bg-[#1B1D21] hover:bg-neutral-800 border border-neutral-700/80 text-neutral-200 text-[10.5px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
-                    <span>
-                      {applyGridGlobally
-                        ? 'Apply All Slides'
-                        : `Apply Slide #${activePageIndex + 1}`}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="apply-smart-grid-selected-btn"
-                    disabled={selectedCellIndices.size === 0}
-                    onClick={handleApplySmartGridToSelectedCells}
-                    title="Ctrl+Click collage cells to select them, then extract into a Smart Grid slide"
-                    className={`py-1 px-2 rounded-md border text-[10.5px] font-medium flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
-                      selectedCellIndices.size > 0
-                        ? 'bg-amber-500 hover:bg-amber-400 text-neutral-950 border-amber-400 font-semibold cursor-pointer'
-                        : 'bg-[#141518] text-neutral-500 border-neutral-800 opacity-60 cursor-not-allowed'
-                    }`}
-                  >
-                    <Grid className="w-3 h-3 shrink-0" />
-                    <span>
-                      Selected Cells
-                      {selectedCellIndices.size > 0 ? ` (${selectedCellIndices.size})` : ''}
-                    </span>
                   </button>
                 </div>
               </div>
@@ -3862,33 +4037,40 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
                     {/* Per-Cell Selection Ring & Corner × Remove Buttons Overlay */}
                     <div className="absolute inset-0 pointer-events-none overflow-hidden rounded">
-                      {computeSheetCellRects(
-                        1000,
-                        1000,
-                        activeGridPreset,
-                        Boolean(currentPage.autoPackRows)
-                      ).map((rect) => {
-                        const cellPhoto = currentPage.photos[rect.idx];
-                        if (!cellPhoto) return null;
-                        const isBeingDragged =
-                          shiftDragState &&
-                          shiftDragState.sourcePage.slideKey === currentPage.slideKey &&
-                          shiftDragState.sourceCellIdx === rect.idx;
-                        const isDropTarget =
-                          shiftDragState && shiftDragState.dropTargetCellIdx === rect.idx;
-                        const isCtrlSelected = selectedCellIndices.has(rect.idx);
+                      {(() => {
+                        const ovW = Math.max(1, activeScaledDims.width);
+                        const ovH = Math.max(1, activeScaledDims.height);
+                        const rects =
+                          currentPage.layoutMode === 'justified'
+                            ? computeJustifiedSheetCellRects(ovW, ovH, currentPage.photos, 0)
+                            : computeSheetCellRects(
+                                ovW,
+                                ovH,
+                                activeGridPreset,
+                                Boolean(currentPage.autoPackRows)
+                              );
+                        return rects.map((rect) => {
+                          const cellPhoto = currentPage.photos[rect.idx];
+                          if (!cellPhoto) return null;
+                          const isBeingDragged =
+                            shiftDragState &&
+                            shiftDragState.sourcePage.slideKey === currentPage.slideKey &&
+                            shiftDragState.sourceCellIdx === rect.idx;
+                          const isDropTarget =
+                            shiftDragState && shiftDragState.dropTargetCellIdx === rect.idx;
+                          const isCtrlSelected = selectedCellIndices.has(rect.idx);
 
-                        return (
-                          <div
-                            key={`${currentPage.slideKey}_cell_${rect.idx}_${cellPhoto.id}`}
-                            data-testid={`sheet-cell-overlay-${rect.idx}`}
-                            data-selected={isCtrlSelected ? 'true' : 'false'}
-                            style={{
-                              left: `${rect.cx / 10}%`,
-                              top: `${rect.cy / 10}%`,
-                              width: `${rect.cellW / 10}%`,
-                              height: `${rect.cellH / 10}%`,
-                            }}
+                          return (
+                            <div
+                              key={`${currentPage.slideKey}_cell_${rect.idx}_${cellPhoto.id}`}
+                              data-testid={`sheet-cell-overlay-${rect.idx}`}
+                              data-selected={isCtrlSelected ? 'true' : 'false'}
+                              style={{
+                                left: `${(rect.cx / ovW) * 100}%`,
+                                top: `${(rect.cy / ovH) * 100}%`,
+                                width: `${(rect.cellW / ovW) * 100}%`,
+                                height: `${(rect.cellH / ovH) * 100}%`,
+                              }}
                             className={`absolute group ${
                               isBeingDragged
                                 ? 'bg-amber-500/20 ring-2 ring-amber-400'
@@ -3921,7 +4103,8 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                             </button>
                           </div>
                         );
-                      })}
+                        });
+                      })()}
                     </div>
                   </div>
 

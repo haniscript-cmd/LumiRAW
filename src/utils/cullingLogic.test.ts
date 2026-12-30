@@ -29,6 +29,8 @@ import {
   applyGridPresetToSlideOverride,
   applySmartGridSingleSlide,
   applySmartGridGlobal,
+  applyJustifiedSingleSlide,
+  applyJustifiedGlobal,
   extractSelectedCellsToSmartSlide,
   findOptimalSmartLayoutForPhotos,
   reorderCategories,
@@ -44,6 +46,7 @@ import {
   GRID_PRESETS,
   scalePresetToResolution,
 } from './cullingLogic';
+import { computeJustifiedSheetCellRects } from './contactSheetRenderer';
 import {
   generateCompilerPackageZipBytes,
   generateDirectZipCompilerBatchScript,
@@ -1232,4 +1235,90 @@ test('getNextAutoTagName picks lowest unused Tag #N label', () => {
   assert.equal(getNextAutoTagName([mk('Portrait'), mk('Tag #1')]), 'Tag #2');
   assert.equal(getNextAutoTagName([mk('tag #1'), mk('Tag #3')]), 'Tag #2');
   assert.equal(getNextAutoTagName([mk('Tag #1'), mk('Tag #2'), mk('Tag #3')]), 'Tag #4');
+});
+
+test('applySmartGridSingleSlide never lets target or neighbor slides exceed maxPhotosPerSlide', () => {
+  const categories: Category[] = [{ id: 'c_mix', name: 'Mix', color: '#A3E635', createdAt: 1 }];
+  // 14 photos: Slide 1 has 4 portrait + 2 landscape, Slide 2 has 6 landscape, Slide 3 has 2 portrait
+  const entries = Array.from({ length: 14 }, (_, i) => ({
+    name: `IMG_${1000 + i}.NEF`,
+    size: 1000,
+    lastModified: i,
+  }));
+  const photos = pairFilesIntoAssets(entries);
+  photos.forEach((p, idx) => {
+    p.categoryIds = ['c_mix'];
+    if (idx < 4) p.exif.dimensions = '4000 × 6000';
+    else if (idx < 12) p.exif.dimensions = '6000 × 4000';
+    else p.exif.dimensions = '4000 × 6000';
+  });
+
+  const grid3x2 = GRID_PRESETS.find((g) => g.perSheet === 6) || GRID_PRESETS[1];
+  const initialPages = buildContactSheetPages(photos, categories, [], grid3x2);
+  const res = applySmartGridSingleSlide(initialPages[0], initialPages, {}, true, 6);
+  const rebuilt = buildContactSheetPages(photos, categories, [], grid3x2, false, {
+    applyLayoutGlobally: false,
+    slideOverrides: res.nextOverrides,
+  });
+
+  assert.equal(
+    rebuilt.reduce((acc, pg) => acc + pg.photos.length, 0),
+    14
+  );
+  for (const pg of rebuilt) {
+    assert.ok(
+      pg.photos.length <= 6,
+      `Slide ${pg.slideKey} exceeded maxPhotosPerSlide=6 (got ${pg.photos.length})`
+    );
+  }
+});
+
+test('applyJustifiedGlobal and applyJustifiedSingleSlide enforce [minCells, maxCells] and compute zero-crop rects', () => {
+  const categories: Category[] = [{ id: 'c_j', name: 'Just', color: '#38BDF8', createdAt: 1 }];
+  const entries = Array.from({ length: 11 }, (_, i) => ({
+    name: `J_${2000 + i}.JPG`,
+    size: 1000,
+    lastModified: i,
+  }));
+  const photos = pairFilesIntoAssets(entries);
+  photos.forEach((p, idx) => {
+    p.categoryIds = ['c_j'];
+    p.exif.dimensions = idx % 2 === 0 ? '6000 × 4000' : '4000 × 6000';
+  });
+
+  const grid3x3 = GRID_PRESETS.find((g) => g.id === '3x3') || GRID_PRESETS[0];
+  const initialPages = buildContactSheetPages(photos, categories, [], grid3x3);
+
+  const globalOverrides = applyJustifiedGlobal(initialPages, 2, 5);
+  const globalPages = buildContactSheetPages(photos, categories, [], grid3x3, false, {
+    applyLayoutGlobally: false,
+    slideOverrides: globalOverrides,
+  });
+  assert.equal(
+    globalPages.reduce((acc, pg) => acc + pg.photos.length, 0),
+    11
+  );
+  for (const pg of globalPages) {
+    assert.equal(pg.layoutMode, 'justified');
+    assert.ok(pg.photos.length >= 2 && pg.photos.length <= 5);
+  }
+
+  // Single-slide justified on an overfilled 9-photo slide caps target at 4 and spills excess cleanly
+  const singleOverrides = applyJustifiedSingleSlide(initialPages[0], initialPages, {}, 2, 4);
+  const singlePages = buildContactSheetPages(photos, categories, [], grid3x3, false, {
+    applyLayoutGlobally: false,
+    slideOverrides: singleOverrides,
+  });
+  assert.equal(singlePages[0].layoutMode, 'justified');
+  assert.equal(singlePages[0].photos.length, 4);
+  assert.ok(singlePages.every((pg) => pg.photos.length <= 4));
+
+  // Verify computeJustifiedSheetCellRects stays inside canvas bounds with zero cropping aspect ratios
+  const rects = computeJustifiedSheetCellRects(1600, 1000, globalPages[0].photos, 0);
+  assert.equal(rects.length, globalPages[0].photos.length);
+  for (const r of rects) {
+    assert.ok(r.cx >= 0 && r.cy >= 0);
+    assert.ok(r.cx + r.cellW <= 1601 && r.cy + r.cellH <= 1001);
+    assert.ok(r.cellW > 0 && r.cellH > 0);
+  }
 });

@@ -310,10 +310,13 @@ export interface OrganizerTargetOutput {
   mode: 'move' | 'copy';
 }
 
+export type ContactSheetLayoutMode = 'matrix' | 'smart' | 'justified';
+
 export interface ContactSheetSlideOverride {
   aspectPreset?: AspectRatioPreset;
   gridPreset?: GridPreset;
   fitMode?: FitMode;
+  layoutMode?: ContactSheetLayoutMode;
   /** Custom ordered photo IDs on this slide (from Shift+Drag swap or per-slide × removal) */
   photoIds?: string[];
   /** When true, rows pack tightly so odd photo counts (like 5 or 7) have zero empty black slots */
@@ -332,6 +335,7 @@ export interface ContactSheetPage {
   aspectPreset?: AspectRatioPreset;
   gridPreset?: GridPreset;
   fitMode?: FitMode;
+  layoutMode?: ContactSheetLayoutMode;
   autoPackRows?: boolean;
 }
 

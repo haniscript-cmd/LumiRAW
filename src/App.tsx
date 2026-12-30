@@ -9196,6 +9196,9 @@ export default function App() {
             onSelectQuickViewTag={handleSelectQuickViewTag}
             onToggleExcludeCategoryFilter={handleToggleExcludeCategoryFilter}
             onClearCategoryFilter={handleClearCategoryFilter}
+            onSelectAllCategories={() =>
+              setSelectedCategoryIds(categories.map((c) => c.id))
+            }
             ratingFilter={ratingFilter}
             onChangeRatingFilter={setRatingFilter}
             exifFacetFilter={exifFacetFilter}
@@ -9253,6 +9256,7 @@ export default function App() {
             onClearCreatingNested={() => setCreatingNestedVirtualParentId(null)}
             onResyncAllSources={() => void handleResyncAllSources()}
             onRelocateSource={(id) => void handleRelocateProjectSource(id)}
+            onToggleSourceEnabled={handleToggleProjectSource}
             onFolderContextMenu={openFolderContextMenu}
             onFolderAreaContextMenu={openFolderAreaContextMenu}
             selectedPhotoIds={selectedPhotoIds}
@@ -9455,7 +9459,7 @@ export default function App() {
           {statusMessage && (
             <div
               role="status"
-              className="absolute bottom-4 right-4 z-30 px-3.5 py-2 rounded-lg bg-neutral-900/95 border border-amber-500/40 text-xs font-medium text-amber-200 shadow-xl"
+              className="st-toast-enter absolute bottom-4 right-4 z-30 px-3.5 py-2 rounded-lg bg-neutral-900/95 border border-amber-500/40 text-xs font-medium text-amber-200 shadow-xl"
             >
               {statusMessage}
             </div>
@@ -9587,7 +9591,7 @@ export default function App() {
             projectId={activeProjectId}
             projectName={syncedProjects.find((p) => p.id === activeProjectId)?.name}
             onClose={handleCloseContactSheet}
-            photos={photos}
+            photos={visibleSourcePhotos}
             categories={categories}
             sources={liveProjectSources}
             selectedCategoryIds={selectedCategoryIds}
@@ -9631,7 +9635,7 @@ export default function App() {
           <ExportOrganizeView
             projectId={activeProjectId}
             projectName={syncedProjects.find((p) => p.id === activeProjectId)?.name}
-            photos={photos}
+            photos={visibleSourcePhotos}
             filteredPhotos={filteredPhotos}
             selectedPhotoIds={selectedPhotoIds}
             categories={categories}

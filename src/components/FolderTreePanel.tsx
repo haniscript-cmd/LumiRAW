@@ -4,6 +4,8 @@ import {
   ArrowUpToLine,
   Ban,
   ChevronRight,
+  Eye,
+  EyeOff,
   Folder,
   FolderOpen,
   FolderPlus,
@@ -94,6 +96,7 @@ interface FolderTreePanelProps {
   onClearCreatingNested?: () => void;
   onResyncAllSources?: () => void;
   onRelocateSource?: (sourceId: string) => void;
+  onToggleSourceEnabled?: (sourceId: string) => void;
   onFolderContextMenu?: (e: React.MouseEvent, source: ProjectSource, selectedSources: ProjectSource[]) => void;
   onFolderAreaContextMenu?: (e: React.MouseEvent) => void;
 }
@@ -186,6 +189,7 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
   onClearCreatingNested,
   onResyncAllSources,
   onRelocateSource,
+  onToggleSourceEnabled,
   onFolderContextMenu,
   onFolderAreaContextMenu,
 }) => {
@@ -685,7 +689,7 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
               : isSelected
               ? 'bg-[var(--st-accent)]/14 border-[var(--st-accent)]/50 text-white'
               : 'border-transparent text-neutral-300 hover:bg-neutral-800/50 hover:text-white'
-          } ${!source.enabled ? 'opacity-50' : ''}`}
+          } ${!source.enabled ? 'opacity-50 text-neutral-500 grayscale' : ''}`}
         >
           {/* Subtle indentation guides for nested folders */}
           {depth > 0 &&
@@ -837,13 +841,52 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
               <span>Relocate</span>
             </button>
           ) : (
-            <span
-              className={`font-mono text-[11px] tabular-nums shrink-0 pl-1.5 ${
-                isSelected ? 'text-white font-semibold' : 'text-neutral-400'
-              }`}
-            >
-              {displayCount}
-            </span>
+            <div className="flex items-center gap-1 shrink-0 pl-1">
+              {onToggleSourceEnabled && (
+                <button
+                  type="button"
+                  data-testid={`folder-eye-toggle-${source.id}`}
+                  aria-label={
+                    source.enabled
+                      ? `Exclude "${source.name}" from catalog and exports`
+                      : `Include "${source.name}" in catalog and exports`
+                  }
+                  aria-pressed={!source.enabled}
+                  title={
+                    source.enabled
+                      ? 'Hide folder from catalog & export'
+                      : 'Show folder in catalog & export'
+                  }
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleSourceEnabled(source.id);
+                  }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  className={`p-0.5 rounded transition-opacity cursor-pointer flex items-center justify-center ${
+                    !source.enabled
+                      ? 'opacity-100 text-neutral-400 hover:text-white'
+                      : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-neutral-500 hover:text-white'
+                  }`}
+                >
+                  {source.enabled ? (
+                    <Eye className="w-3.5 h-3.5" />
+                  ) : (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              )}
+              <span
+                className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                  !source.enabled
+                    ? 'text-neutral-500'
+                    : isSelected
+                    ? 'text-white font-semibold'
+                    : 'text-neutral-400'
+                }`}
+              >
+                {displayCount}
+              </span>
+            </div>
           )}
         </div>
 

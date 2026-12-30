@@ -1515,6 +1515,7 @@ export function buildContactSheetPages(
           aspectPreset: effectiveAspect,
           gridPreset: effectiveGrid,
           fitMode: effectiveFit,
+          layoutMode: override?.layoutMode,
           autoPackRows:
             overflowPhotos.length === 0 && slice.length === rawSlice.length
               ? override?.autoPackRows
@@ -1571,7 +1572,8 @@ export function buildContactSheetPages(
           !applyGridGlobally ||
           !applyAspectGlobally ||
           slideOverrides[slideKey]?.gridPreset ||
-          slideOverrides[slideKey]?.aspectPreset
+          slideOverrides[slideKey]?.aspectPreset ||
+          slideOverrides[slideKey]?.layoutMode
             ? slideOverrides[slideKey]
             : undefined;
         const effectiveGrid = override?.gridPreset || gridPreset;
@@ -1595,6 +1597,7 @@ export function buildContactSheetPages(
           aspectPreset: effectiveAspect,
           gridPreset: effectiveGrid,
           fitMode: effectiveFit,
+          layoutMode: override?.layoutMode,
           autoPackRows: override?.autoPackRows,
         });
         pageNum++;
@@ -2316,7 +2319,7 @@ export function applySmartGridSingleSlide(
   allPages: ContactSheetPage[],
   existingOverrides: Record<string, ContactSheetSlideOverride>,
   magnetEnabled = true,
-  maxPhotosPerSlide = 9
+  maxPhotosPerSlide = 6
 ): {
   nextOverrides: Record<string, ContactSheetSlideOverride>;
   optimalAspect: AspectRatioPreset;
@@ -2325,7 +2328,7 @@ export function applySmartGridSingleSlide(
   const nextOverrides: Record<string, ContactSheetSlideOverride> = {
     ...existingOverrides,
   };
-  const safeMax = Math.max(1, Math.min(25, Number(maxPhotosPerSlide) || 9));
+  const safeMax = Math.max(1, Math.min(25, Math.round(Number(maxPhotosPerSlide) || 6)));
 
   const catId = targetSlide.categoryId;
   const catPages = allPages.filter((pg) => pg.categoryId === catId);
@@ -2338,6 +2341,7 @@ export function applySmartGridSingleSlide(
       aspectPreset: opt.aspectPreset,
       gridPreset: opt.gridPreset,
       autoPackRows: opt.autoPackRows,
+      layoutMode: 'smart',
     };
     return {
       nextOverrides,
@@ -2393,7 +2397,7 @@ export function applySmartGridSingleSlide(
           ? getPhotoOrientationInfo(slidePhotoLists[activeTargetIdx - 1][0]).orientation
           : null;
       const mismatchOrient = getPhotoOrientationInfo(mismatchedInTarget[0]).orientation;
-      if (prevOrient === mismatchOrient) {
+      if (prevOrient === mismatchOrient && slidePhotoLists[activeTargetIdx - 1].length + mismatchedInTarget.length <= safeMax) {
         slidePhotoLists[activeTargetIdx - 1].push(...mismatchedInTarget);
         touchedSlideIndices.add(activeTargetIdx - 1);
       } else {
@@ -2412,7 +2416,7 @@ export function applySmartGridSingleSlide(
     }
   }
 
-  // If targetSlide still has more than safeMax photos, move excess to next slide
+  // Enforce safeMax on targetSlide itself
   if (slidePhotoLists[activeTargetIdx].length > safeMax) {
     const excess = slidePhotoLists[activeTargetIdx].slice(safeMax);
     slidePhotoLists[activeTargetIdx] = slidePhotoLists[activeTargetIdx].slice(0, safeMax);
@@ -2457,7 +2461,9 @@ export function applySmartGridSingleSlide(
     }
   }
 
-  // Remove old slide overrides for this category and rebuild non-empty slides
+  // Remove old slide overrides for this category and rebuild non-empty slides.
+  // CRITICAL: Every touched slide (including neighbors receiving ejected/excess photos)
+  // is strictly chunked at safeMax so no slide ever accumulates 12–15+ photos.
   const oldSnapshot = { ...nextOverrides };
   for (const k of Object.keys(nextOverrides)) {
     if (k.startsWith(`${catId}_sheet_`)) {
@@ -2466,38 +2472,55 @@ export function applySmartGridSingleSlide(
   }
 
   let pageNum = 1;
-  let targetOptimal = findOptimalSmartLayoutForPhotos(slidePhotoLists[activeTargetIdx]);
+  let targetOptimal = findOptimalSmartLayoutForPhotos(
+    slidePhotoLists[activeTargetIdx].slice(0, safeMax)
+  );
 
   for (let i = 0; i < slidePhotoLists.length; i++) {
     const list = slidePhotoLists[i];
     if (list.length === 0) continue;
 
-    const slideKey = `${catId}_sheet_${pageNum}`;
-    const oldKey = catPages[i]?.slideKey || slideKey;
+    const oldKey = catPages[i]?.slideKey || `${catId}_sheet_${pageNum}`;
     const prevOv = oldSnapshot[oldKey];
+    const isTouched = touchedSlideIndices.has(i);
 
-    if (touchedSlideIndices.has(i)) {
-      const opt = findOptimalSmartLayoutForPhotos(list);
-      if (i === activeTargetIdx) {
-        targetOptimal = opt;
+    // Split touched slides exceeding safeMax into clean chunks
+    const chunks: PhotoAsset[][] = [];
+    if (isTouched && list.length > safeMax) {
+      for (let cursor = 0; cursor < list.length; cursor += safeMax) {
+        chunks.push(list.slice(cursor, cursor + safeMax));
       }
-      nextOverrides[slideKey] = {
-        ...prevOv,
-        photoIds: list.map((p) => p.id),
-        aspectPreset: opt.aspectPreset,
-        gridPreset: opt.gridPreset,
-        autoPackRows: opt.autoPackRows,
-      };
     } else {
-      nextOverrides[slideKey] = {
-        ...prevOv,
-        photoIds: list.map((p) => p.id),
-        aspectPreset: prevOv?.aspectPreset || catPages[i]?.aspectPreset,
-        gridPreset: prevOv?.gridPreset || catPages[i]?.gridPreset,
-        autoPackRows: prevOv?.autoPackRows ?? catPages[i]?.autoPackRows,
-      };
+      chunks.push(list);
     }
-    pageNum++;
+
+    chunks.forEach((chunk, chunkIdx) => {
+      const slideKey = `${catId}_sheet_${pageNum}`;
+      if (isTouched) {
+        const opt = findOptimalSmartLayoutForPhotos(chunk);
+        if (i === activeTargetIdx && chunkIdx === 0) {
+          targetOptimal = opt;
+        }
+        nextOverrides[slideKey] = {
+          ...(chunkIdx === 0 ? prevOv : undefined),
+          photoIds: chunk.map((p) => p.id),
+          aspectPreset: opt.aspectPreset,
+          gridPreset: opt.gridPreset,
+          autoPackRows: opt.autoPackRows,
+          layoutMode: 'smart',
+        };
+      } else {
+        nextOverrides[slideKey] = {
+          ...prevOv,
+          photoIds: chunk.map((p) => p.id),
+          aspectPreset: prevOv?.aspectPreset || catPages[i]?.aspectPreset,
+          gridPreset: prevOv?.gridPreset || catPages[i]?.gridPreset,
+          autoPackRows: prevOv?.autoPackRows ?? catPages[i]?.autoPackRows,
+          layoutMode: prevOv?.layoutMode ?? catPages[i]?.layoutMode,
+        };
+      }
+      pageNum++;
+    });
   }
 
   return {
@@ -2514,13 +2537,13 @@ export function applySmartGridSingleSlide(
  */
 export function applySmartGridGlobal(
   allPages: ContactSheetPage[],
-  maxPhotosPerSlide = 9
+  maxPhotosPerSlide = 6
 ): {
   nextOverrides: Record<string, ContactSheetSlideOverride>;
   firstOptimalAspect?: AspectRatioPreset;
   firstOptimalGrid?: GridPreset;
 } {
-  const safeMax = Math.max(1, Math.min(25, Number(maxPhotosPerSlide) || 9));
+  const safeMax = Math.max(1, Math.min(25, Math.round(Number(maxPhotosPerSlide) || 6)));
   const nextOverrides: Record<string, ContactSheetSlideOverride> = {};
 
   // Group existing pages by categoryId while preserving category order and photo order
@@ -2583,6 +2606,7 @@ export function applySmartGridGlobal(
           gridPreset: opt.gridPreset,
           autoPackRows: opt.autoPackRows,
           fitMode: 'cover',
+          layoutMode: 'smart',
         };
         pageNum++;
       }
@@ -2594,6 +2618,228 @@ export function applySmartGridGlobal(
     firstOptimalAspect,
     firstOptimalGrid,
   };
+}
+
+function buildJustifiedGridPresetForCount(count: number): GridPreset {
+  const safeCount = Math.max(1, Math.min(25, Math.round(count)));
+  const cols = Math.max(1, Math.ceil(Math.sqrt(safeCount)));
+  const rows = Math.max(1, Math.ceil(safeCount / cols));
+  return {
+    id: 'custom',
+    label: `${safeCount} Justified`,
+    cols,
+    rows,
+    perSheet: safeCount,
+  };
+}
+
+/**
+ * Splits a list of photos into balanced slides respecting [minPerSlide, maxPerSlide].
+ * Guarantees NO slide exceeds maxPerSlide, and avoids tiny trailing orphan slides when feasible.
+ */
+export function partitionPhotosForJustifiedBounds(
+  photos: PhotoAsset[],
+  minPerSlide = 2,
+  maxPerSlide = 6
+): PhotoAsset[][] {
+  const safeMin = Math.max(1, Math.min(25, Math.round(Number(minPerSlide) || 1)));
+  const safeMax = Math.max(safeMin, Math.min(25, Math.round(Number(maxPerSlide) || 6)));
+  const total = photos.length;
+  if (total === 0) return [];
+  if (total <= safeMax) return [[...photos]];
+
+  // Choose slide count k such that ceil(total / safeMax) <= k <= floor(total / safeMin) when possible
+  const minSlides = Math.ceil(total / safeMax);
+  const maxSlides = Math.max(minSlides, Math.floor(total / safeMin));
+  const idealSlides =
+    Math.floor(total / safeMin) >= minSlides ? minSlides : minSlides;
+  const slideCount = Math.max(minSlides, Math.min(maxSlides, idealSlides));
+
+  const baseSize = Math.floor(total / slideCount);
+  const remainder = total % slideCount;
+  const result: PhotoAsset[][] = [];
+  let cursor = 0;
+
+  for (let i = 0; i < slideCount; i++) {
+    const size = Math.min(safeMax, baseSize + (i < remainder ? 1 : 0));
+    if (size > 0) {
+      result.push(photos.slice(cursor, cursor + size));
+      cursor += size;
+    }
+  }
+  while (cursor < total) {
+    result.push(photos.slice(cursor, cursor + safeMax));
+    cursor += safeMax;
+  }
+  return result;
+}
+
+/**
+ * Applies Lightroom-style no-crop Justified layout to a single slide while strictly enforcing [minPerSlide, maxPerSlide].
+ * - Excess photos above maxPerSlide spill to the next/new slide (chunked at maxPerSlide).
+ * - If fewer than minPerSlide photos are on the slide, pulls from adjacent slides when available.
+ */
+export function applyJustifiedSingleSlide(
+  targetSlide: ContactSheetPage,
+  allPages: ContactSheetPage[],
+  existingOverrides: Record<string, ContactSheetSlideOverride>,
+  minPerSlide = 2,
+  maxPerSlide = 6
+): Record<string, ContactSheetSlideOverride> {
+  const safeMin = Math.max(1, Math.min(25, Math.round(Number(minPerSlide) || 1)));
+  const safeMax = Math.max(safeMin, Math.min(25, Math.round(Number(maxPerSlide) || 6)));
+  const nextOverrides: Record<string, ContactSheetSlideOverride> = { ...existingOverrides };
+  const catId = targetSlide.categoryId;
+  const catPages = allPages.filter((pg) => pg.categoryId === catId);
+  const targetIdx = catPages.findIndex((pg) => pg.slideKey === targetSlide.slideKey);
+
+  if (targetIdx === -1) {
+    nextOverrides[targetSlide.slideKey] = {
+      ...nextOverrides[targetSlide.slideKey],
+      layoutMode: 'justified',
+      fitMode: 'contain',
+      autoPackRows: false,
+      gridPreset: buildJustifiedGridPresetForCount(Math.min(safeMax, Math.max(1, targetSlide.photos.length))),
+    };
+    return nextOverrides;
+  }
+
+  const slidePhotoLists: PhotoAsset[][] = catPages.map((pg) => [...pg.photos]);
+  const touched = new Set<number>([targetIdx]);
+
+  // Pull up to safeMin if target slide is underfilled
+  if (slidePhotoLists[targetIdx].length < safeMin) {
+    const pullFrom = (neighborIdx: number, fromStart: boolean) => {
+      while (
+        slidePhotoLists[targetIdx].length < safeMin &&
+        neighborIdx >= 0 &&
+        neighborIdx < slidePhotoLists.length &&
+        slidePhotoLists[neighborIdx].length > 0
+      ) {
+        const moved = fromStart
+          ? slidePhotoLists[neighborIdx].shift()
+          : slidePhotoLists[neighborIdx].pop();
+        if (moved) {
+          slidePhotoLists[targetIdx].push(moved);
+          touched.add(neighborIdx);
+        }
+      }
+    };
+    pullFrom(targetIdx + 1, true);
+    pullFrom(targetIdx - 1, false);
+  }
+
+  // Spill excess above safeMax into adjacent/new slide
+  if (slidePhotoLists[targetIdx].length > safeMax) {
+    const excess = slidePhotoLists[targetIdx].slice(safeMax);
+    slidePhotoLists[targetIdx] = slidePhotoLists[targetIdx].slice(0, safeMax);
+    if (targetIdx + 1 < slidePhotoLists.length) {
+      slidePhotoLists[targetIdx + 1].unshift(...excess);
+      touched.add(targetIdx + 1);
+    } else {
+      slidePhotoLists.push(excess);
+      touched.add(slidePhotoLists.length - 1);
+    }
+  }
+
+  const oldSnapshot = { ...nextOverrides };
+  for (const k of Object.keys(nextOverrides)) {
+    if (k.startsWith(`${catId}_sheet_`)) {
+      delete nextOverrides[k];
+    }
+  }
+
+  let pageNum = 1;
+  for (let i = 0; i < slidePhotoLists.length; i++) {
+    const list = slidePhotoLists[i];
+    if (list.length === 0) continue;
+    const oldKey = catPages[i]?.slideKey || `${catId}_sheet_${pageNum}`;
+    const prevOv = oldSnapshot[oldKey];
+    const isTouched = touched.has(i);
+    const chunks =
+      isTouched && list.length > safeMax
+        ? partitionPhotosForJustifiedBounds(list, safeMin, safeMax)
+        : [list];
+
+    chunks.forEach((chunk, chunkIdx) => {
+      const slideKey = `${catId}_sheet_${pageNum}`;
+      if (isTouched) {
+        const isTargetChunk = i === targetIdx && chunkIdx === 0;
+        const keepJustified = isTargetChunk || prevOv?.layoutMode === 'justified' || catPages[i]?.layoutMode === 'justified';
+        nextOverrides[slideKey] = {
+          ...(chunkIdx === 0 ? prevOv : undefined),
+          photoIds: chunk.map((p) => p.id),
+          aspectPreset: prevOv?.aspectPreset || catPages[i]?.aspectPreset,
+          gridPreset: keepJustified
+            ? buildJustifiedGridPresetForCount(chunk.length)
+            : prevOv?.gridPreset || catPages[i]?.gridPreset || buildJustifiedGridPresetForCount(chunk.length),
+          fitMode: keepJustified ? 'contain' : prevOv?.fitMode || catPages[i]?.fitMode,
+          autoPackRows: false,
+          layoutMode: keepJustified ? 'justified' : prevOv?.layoutMode ?? catPages[i]?.layoutMode,
+        };
+      } else {
+        nextOverrides[slideKey] = {
+          ...prevOv,
+          photoIds: chunk.map((p) => p.id),
+          aspectPreset: prevOv?.aspectPreset || catPages[i]?.aspectPreset,
+          gridPreset: prevOv?.gridPreset || catPages[i]?.gridPreset,
+          fitMode: prevOv?.fitMode || catPages[i]?.fitMode,
+          autoPackRows: prevOv?.autoPackRows ?? catPages[i]?.autoPackRows,
+          layoutMode: prevOv?.layoutMode ?? catPages[i]?.layoutMode,
+        };
+      }
+      pageNum++;
+    });
+  }
+
+  return nextOverrides;
+}
+
+/**
+ * Applies Lightroom-style no-crop Justified layout globally to all slides in every category,
+ * strictly enforcing [minPerSlide, maxPerSlide] cells per slide.
+ */
+export function applyJustifiedGlobal(
+  allPages: ContactSheetPage[],
+  minPerSlide = 2,
+  maxPerSlide = 6
+): Record<string, ContactSheetSlideOverride> {
+  const safeMin = Math.max(1, Math.min(25, Math.round(Number(minPerSlide) || 1)));
+  const safeMax = Math.max(safeMin, Math.min(25, Math.round(Number(maxPerSlide) || 6)));
+  const nextOverrides: Record<string, ContactSheetSlideOverride> = {};
+
+  const categoryIdsInOrder: string[] = [];
+  const photosByCategory = new Map<string, PhotoAsset[]>();
+
+  for (const pg of allPages) {
+    if (!photosByCategory.has(pg.categoryId)) {
+      categoryIdsInOrder.push(pg.categoryId);
+      photosByCategory.set(pg.categoryId, []);
+    }
+    const bucket = photosByCategory.get(pg.categoryId)!;
+    for (const p of pg.photos) {
+      if (!bucket.some((existing) => existing.id === p.id)) {
+        bucket.push(p);
+      }
+    }
+  }
+
+  for (const catId of categoryIdsInOrder) {
+    const orderedPhotos = photosByCategory.get(catId) || [];
+    const chunks = partitionPhotosForJustifiedBounds(orderedPhotos, safeMin, safeMax);
+    chunks.forEach((slice, idx) => {
+      const slideKey = `${catId}_sheet_${idx + 1}`;
+      nextOverrides[slideKey] = {
+        photoIds: slice.map((p) => p.id),
+        gridPreset: buildJustifiedGridPresetForCount(slice.length),
+        autoPackRows: false,
+        fitMode: 'contain',
+        layoutMode: 'justified',
+      };
+    });
+  }
+
+  return nextOverrides;
 }
 
 /**

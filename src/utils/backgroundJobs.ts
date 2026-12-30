@@ -47,6 +47,7 @@ export interface HoverNotification {
   targetProjectId?: string;
   actionLabel?: string;
   jobId?: string;
+  exiting?: boolean;
 }
 
 export interface BackgroundJobsSnapshot {
@@ -70,6 +71,8 @@ const cancelHandlers = new Map<string, () => void>();
 const openHandlers = new Map<string, () => void>();
 const notifActionHandlers = new Map<string, () => void>();
 const notifTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const notifExitTimers = new Map<string, ReturnType<typeof setTimeout>>();
+export const HOVER_NOTIFICATION_EXIT_MS = 180;
 
 let cachedSnapshot: BackgroundJobsSnapshot = buildSnapshot();
 
@@ -356,14 +359,53 @@ function clearNotifTimer(id: string): void {
   }
 }
 
-export function dismissHoverNotification(id: string): void {
+function clearNotifExitTimer(id: string): void {
+  const existing = notifExitTimers.get(id);
+  if (existing !== undefined) {
+    clearTimeout(existing);
+    notifExitTimers.delete(id);
+  }
+}
+
+function removeHoverNotificationImmediate(id: string): void {
   clearNotifTimer(id);
+  clearNotifExitTimer(id);
   notifActionHandlers.delete(id);
   const next = notificationsList.filter((n) => n.id !== id);
   if (next.length !== notificationsList.length) {
     notificationsList = next;
     emit();
   }
+}
+
+export function dismissHoverNotification(id: string, immediate = false): void {
+  clearNotifTimer(id);
+  if (immediate) {
+    removeHoverNotificationImmediate(id);
+    return;
+  }
+  const target = notificationsList.find((n) => n.id === id);
+  if (!target) return;
+  if (target.exiting) return;
+
+  notifActionHandlers.delete(id);
+  notificationsList = notificationsList.map((n) =>
+    n.id === id ? { ...n, exiting: true } : n
+  );
+  emit();
+
+  const exitTimer = setTimeout(() => {
+    notifExitTimers.delete(id);
+    const next = notificationsList.filter((n) => n.id !== id);
+    if (next.length !== notificationsList.length) {
+      notificationsList = next;
+      emit();
+    }
+  }, HOVER_NOTIFICATION_EXIT_MS);
+  if (typeof (exitTimer as any).unref === 'function') {
+    (exitTimer as any).unref();
+  }
+  notifExitTimers.set(id, exitTimer);
 }
 
 export function pushHoverNotification(input: PushHoverNotificationInput): HoverNotification {
@@ -382,9 +424,11 @@ export function pushHoverNotification(input: PushHoverNotificationInput): HoverN
     targetProjectId: input.targetProjectId,
     actionLabel: input.actionLabel,
     jobId: input.jobId,
+    exiting: false,
   };
 
   clearNotifTimer(id);
+  clearNotifExitTimer(id);
   if (input.onAction) {
     notifActionHandlers.set(id, input.onAction);
   } else {
@@ -397,6 +441,7 @@ export function pushHoverNotification(input: PushHoverNotificationInput): HoverN
     const evicted = next.slice(MAX_HOVER_NOTIFICATIONS);
     for (const e of evicted) {
       clearNotifTimer(e.id);
+      clearNotifExitTimer(e.id);
       notifActionHandlers.delete(e.id);
     }
   }
@@ -404,12 +449,7 @@ export function pushHoverNotification(input: PushHoverNotificationInput): HoverN
 
   const timer = setTimeout(() => {
     notifTimers.delete(id);
-    notifActionHandlers.delete(id);
-    const filtered = notificationsList.filter((n) => n.id !== id);
-    if (filtered.length !== notificationsList.length) {
-      notificationsList = filtered;
-      emit();
-    }
+    dismissHoverNotification(id);
   }, durationMs);
   if (typeof (timer as any).unref === 'function') {
     (timer as any).unref();
@@ -459,7 +499,11 @@ export function __resetBackgroundJobsForTest(): void {
   for (const timer of notifTimers.values()) {
     clearTimeout(timer);
   }
+  for (const timer of notifExitTimers.values()) {
+    clearTimeout(timer);
+  }
   notifTimers.clear();
+  notifExitTimers.clear();
   cancelHandlers.clear();
   openHandlers.clear();
   notifActionHandlers.clear();

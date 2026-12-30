@@ -9,6 +9,7 @@ import {
   PhotoAsset,
 } from '../types/studio';
 import {
+  getPhotoOrientationInfo,
   getRegisteredPhotoBaseDimensions,
   registerPhotoBaseDimensions,
 } from './cullingLogic';
@@ -57,7 +58,8 @@ export function buildSlideCompositeThumbKey(
   const parts = page.photos
     .slice(0, maxSlots)
     .map((p) => `${p.id}:${((p.rotation || 0) % 360 + 360) % 360}`);
-  return `${cols}x${rows}|${parts.join(',')}`;
+  const modeTag = page.layoutMode === 'justified' ? 'J' : page.layoutMode === 'smart' ? 'S' : 'M';
+  return `${modeTag}:${cols}x${rows}|${parts.join(',')}`;
 }
 
 export function getCachedSlideCompositeThumb(key: string): string | null {
@@ -959,6 +961,168 @@ export function computeSheetCellRects(
   return rects;
 }
 
+/**
+ * Computes Lightroom-style no-crop Justified cell rectangles for the photos on a single slide.
+ * Groups consecutive photos into balanced rows preserving every photo's visual aspect ratio,
+ * strictly inside [0, width] × [0, height], maximizing canvas area utilization with zero cropping.
+ */
+export function computeJustifiedSheetCellRects(
+  width: number,
+  height: number,
+  photos: PhotoAsset[],
+  gapPx = 0,
+  aspectOverrides?: Array<number | undefined>
+): SheetCellRect[] {
+  const n = photos.length;
+  if (n === 0 || width <= 0 || height <= 0) return [];
+
+  const gap = Math.max(0, gapPx);
+  const aspects: number[] = photos.map((photo, idx) => {
+    const override = aspectOverrides?.[idx];
+    if (override && Number.isFinite(override) && override > 0) {
+      return Math.max(0.25, Math.min(4.0, override));
+    }
+    const info = getPhotoOrientationInfo(photo);
+    const ratio = info?.ratio;
+    if (ratio && Number.isFinite(ratio) && ratio > 0) {
+      return Math.max(0.25, Math.min(4.0, ratio));
+    }
+    return info?.orientation === 'portrait' ? 2 / 3 : info?.orientation === 'square' ? 1 : 3 / 2;
+  });
+
+  // Prefix sums for O(1) row aspect sums
+  const prefix: number[] = [0];
+  for (let i = 0; i < n; i++) {
+    prefix.push(prefix[i] + aspects[i]);
+  }
+  const totalAspect = prefix[n];
+  const maxRows = Math.min(n, 6);
+
+  const partitionIntoRows = (rowCount: number): number[][] => {
+    if (rowCount <= 1) {
+      return [Array.from({ length: n }, (_, i) => i)];
+    }
+    if (rowCount >= n) {
+      return Array.from({ length: n }, (_, i) => [i]);
+    }
+    const targetSum = totalAspect / rowCount;
+    // DP: dp[r][i] = minimum cost to partition first i photos into r rows
+    const dp: number[][] = Array.from({ length: rowCount + 1 }, () =>
+      new Array(n + 1).fill(Infinity)
+    );
+    const split: number[][] = Array.from({ length: rowCount + 1 }, () =>
+      new Array(n + 1).fill(0)
+    );
+    dp[0][0] = 0;
+
+    for (let r = 1; r <= rowCount; r++) {
+      for (let i = r; i <= n - (rowCount - r); i++) {
+        for (let k = r - 1; k < i; k++) {
+          const sum = prefix[i] - prefix[k];
+          const diff = sum - targetSum;
+          const cost = dp[r - 1][k] + diff * diff;
+          if (cost < dp[r][i]) {
+            dp[r][i] = cost;
+            split[r][i] = k;
+          }
+        }
+      }
+    }
+
+    const rows: number[][] = [];
+    let end = n;
+    for (let r = rowCount; r >= 1; r--) {
+      const start = split[r][end];
+      const row: number[] = [];
+      for (let idx = start; idx < end; idx++) row.push(idx);
+      rows.unshift(row);
+      end = start;
+    }
+    return rows;
+  };
+
+  let bestRows: number[][] = [];
+  let bestScore = -1;
+
+  for (let rCount = 1; rCount <= maxRows; rCount++) {
+    const rows = partitionIntoRows(rCount);
+    let totalH = gap * (rows.length - 1);
+    const rowHeights: number[] = [];
+
+    for (const row of rows) {
+      const rowAspect = row.reduce((acc, idx) => acc + aspects[idx], 0);
+      const availW = Math.max(1, width - gap * (row.length - 1));
+      const rh = availW / Math.max(0.01, rowAspect);
+      rowHeights.push(rh);
+      totalH += rh;
+    }
+
+    const utilization = totalH <= height ? totalH / height : height / totalH;
+    // Slight preference against extreme single-row strips or tiny heights when scores tie
+    const avgH = rowHeights.reduce((a, b) => a + b, 0) / rowHeights.length;
+    const heightVariance =
+      rowHeights.reduce((a, h) => a + Math.abs(h - avgH), 0) /
+      Math.max(1, avgH * rowHeights.length);
+    const score = utilization - heightVariance * 0.04;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestRows = rows;
+    }
+  }
+
+  // Compute final exact row rects inside [0, width] × [0, height]
+  const rawHeights = bestRows.map((row) => {
+    const rowAspect = row.reduce((acc, idx) => acc + aspects[idx], 0);
+    const availW = Math.max(1, width - gap * (row.length - 1));
+    return availW / Math.max(0.01, rowAspect);
+  });
+  const totalRawH = rawHeights.reduce((a, b) => a + b, 0) + gap * (bestRows.length - 1);
+  const scale = totalRawH > height ? height / Math.max(1, totalRawH) : 1;
+
+  const totalFinalH =
+    rawHeights.reduce((a, h) => a + h * scale, 0) + gap * (bestRows.length - 1);
+  let curY = Math.max(0, (height - totalFinalH) / 2);
+
+  const rects: SheetCellRect[] = [];
+  bestRows.forEach((row, rIdx) => {
+    const rowH = Math.max(1, Math.round(rawHeights[rIdx] * scale));
+    const clampedH = rIdx === bestRows.length - 1 ? Math.max(1, Math.min(rowH, Math.round(height - curY))) : rowH;
+    const rowWidths = row.map((idx) => aspects[idx] * clampedH);
+    const totalRowW = rowWidths.reduce((a, b) => a + b, 0) + gap * (row.length - 1);
+    const useFullWidth = scale === 1 && row.length > 0;
+    let curX = useFullWidth ? 0 : Math.max(0, (width - totalRowW) / 2);
+    const targetRowSpan = Math.max(1, width - gap * (row.length - 1));
+    const widthScale = useFullWidth
+      ? targetRowSpan / Math.max(1, rowWidths.reduce((a, b) => a + b, 0))
+      : 1;
+
+    row.forEach((photoIdx, cIdx) => {
+      const isLastCol = cIdx === row.length - 1;
+      const w =
+        useFullWidth && isLastCol
+          ? Math.max(1, Math.round(width - curX))
+          : Math.max(1, Math.round(rowWidths[cIdx] * widthScale));
+      const clampedW = Math.min(w, Math.max(1, Math.round(width - curX)));
+      rects.push({
+        idx: photoIdx,
+        row: rIdx,
+        col: cIdx,
+        cx: Math.round(curX),
+        cy: Math.round(curY),
+        cellW: clampedW,
+        cellH: clampedH,
+      });
+      curX += clampedW + gap;
+    });
+
+    curY += clampedH + gap;
+  });
+
+  rects.sort((a, b) => a.idx - b.idx);
+  return rects;
+}
+
 function traceRoundedRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1031,12 +1195,33 @@ export async function renderContactSheetToCanvas(
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, width, height);
 
-  const cellRects = computeSheetCellRects(
-    width,
-    height,
-    gridPreset,
-    Boolean(page.autoPackRows)
-  );
+  const isJustified = page.layoutMode === 'justified';
+  const tileAspectOverrides = isJustified
+    ? loadedTiles.map((tile, idx) => {
+        if (!tile || tile.width <= 0 || tile.height <= 0) return undefined;
+        const p = page.photos[idx];
+        const rot = (((p?.rotation || 0) % 360) + 360) % 360;
+        const isRot90 = rot === 90 || rot === 270;
+        const effW = isRot90 ? tile.height : tile.width;
+        const effH = isRot90 ? tile.width : tile.height;
+        return effW / Math.max(1, effH);
+      })
+    : undefined;
+
+  const cellRects = isJustified
+    ? computeJustifiedSheetCellRects(
+        width,
+        height,
+        page.photos,
+        0,
+        tileAspectOverrides
+      )
+    : computeSheetCellRects(
+        width,
+        height,
+        gridPreset,
+        Boolean(page.autoPackRows)
+      );
 
   // Reusable small scratch canvas for sampling real underlying pixels behind frosted filename pills
   let blurScratchCanvas: HTMLCanvasElement | null = null;
@@ -1083,9 +1268,10 @@ export async function renderContactSheetToCanvas(
       const effW = isRotated90 ? tile.height : tile.width;
       const effH = isRotated90 ? tile.width : tile.height;
 
-      // Calculate base scale so photo fits edge-to-edge ('cover' by default)
+      // Calculate base scale so photo fits edge-to-edge ('cover' by default, 'contain' guaranteed in Justified mode)
+      const effectiveFitMode: FitMode = isJustified ? 'contain' : fitMode;
       const baseScale =
-        fitMode === 'cover'
+        effectiveFitMode === 'cover'
           ? Math.max(cellW / effW, cellH / effH)
           : Math.min(cellW / effW, cellH / effH);
 
