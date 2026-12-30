@@ -1,0 +1,34 @@
+appId: com.lumiraw.studio
+productName: LumiRaw
+copyright: Copyright © 2026 LumiRaw
+directories:
+  output: release
+npmRebuild: false
+publish:
+  - provider: github
+    owner: haniscript-cmd
+    repo: LumiRAW
+    releaseType: release
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+  - '!node_modules/electron/**/*'
+  - '!node_modules/electron-builder/**/*'
+win:
+  icon: public/LumiRaw.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  runAfterFinish: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: LumiRaw
+  artifactName: LumiRaw-Setup-${version}.${ext}
+  include: electron/installer.nsh

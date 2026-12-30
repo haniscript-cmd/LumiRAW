@@ -1,0 +1,119 @@
+name: Build Windows Desktop App (Electron)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Auto-bump patch version and push tag on manual dispatch
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --tags --force
+          tag_exists() {
+            local tag_ref="refs/tags/$1"
+            if git rev-parse -q --verify "${tag_ref}" >/dev/null 2>&1; then
+              return 0
+            fi
+            if git ls-remote --tags origin "${tag_ref}" | awk -v ref="${tag_ref}" '$2 == ref { found = 1 } END { exit !found }'; then
+              return 0
+            fi
+            return 1
+          }
+          NEW_VER=$(npm version patch --no-git-tag-version)
+          ATTEMPTS=0
+          while tag_exists "${NEW_VER}"; do
+            ATTEMPTS=$((ATTEMPTS + 1))
+            if [ "${ATTEMPTS}" -ge 200 ]; then
+              echo "Error: Could not find an unused patch version tag after ${ATTEMPTS} attempts." >&2
+              exit 1
+            fi
+            echo "Tag ${NEW_VER} already exists — bumping patch again..."
+            NEW_VER=$(npm version patch --no-git-tag-version)
+          done
+          echo "Bumped version to unused tag ${NEW_VER}"
+          echo "APP_VERSION=${NEW_VER}" >> "$GITHUB_ENV"
+          git add package.json
+          if [ -f package-lock.json ]; then git add package-lock.json; fi
+          git commit -m "chore(release): bump version to ${NEW_VER} [skip ci]"
+          git tag "${NEW_VER}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "refs/tags/${NEW_VER}"
+
+      - name: Resolve version on tag push
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          echo "APP_VERSION=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+
+      - name: Install project dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Install Electron build toolchain
+        run: npm install --save-dev --legacy-peer-deps --no-audit --no-fund electron electron-builder
+
+      - name: Build production web bundle for Electron
+        env:
+          ELECTRON_BUILD: 'true'
+        run: npm run build
+
+      - name: Package NSIS Windows installer & generate auto-update metadata
+        run: npx electron-builder --win nsis --publish never
+
+      - name: Verify auto-update metadata exists
+        shell: bash
+        run: |
+          ls -lh release/
+          test -f release/latest.yml
+
+      - name: Create/update GitHub Release and upload installer + metadata
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ env.APP_VERSION }}
+          name: LumiRaw ${{ env.APP_VERSION }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+
+      - name: Upload Windows installer & auto-update metadata as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumiRaw-Windows-x64-${{ env.APP_VERSION }}
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+          if-no-files-found: error
