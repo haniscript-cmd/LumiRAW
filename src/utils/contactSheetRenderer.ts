@@ -1,5 +1,6 @@
 import {
   AspectRatioPreset,
+  ContactSheetBorderConfig,
   ContactSheetCellCrop,
   ContactSheetPage,
   ContactSheetWatermarkConfig,
@@ -1145,42 +1146,100 @@ export interface SheetCellRect {
   cellH: number;
 }
 
+export const DEFAULT_CONTACT_SHEET_BORDER: ContactSheetBorderConfig = {
+  enabled: true,
+  thickness: 2,
+  color: '#000000',
+  scope: 'cells',
+  cornerRadius: 0,
+};
+
+/**
+ * Resolves the exact pixel border thickness scaled proportionally to the canvas short edge
+ * (baseline 1080px) so previews (480p..1440p) and exports (1080p..8K) share identical visual proportions.
+ */
+export function resolveBorderGapPx(
+  width: number,
+  height: number,
+  borderConfig?: ContactSheetBorderConfig
+): number {
+  if (!borderConfig || !borderConfig.enabled) return 0;
+  const rawThickness = Number(borderConfig.thickness);
+  if (!Number.isFinite(rawThickness) || rawThickness <= 0) return 0;
+  const clamped = Math.max(1, Math.min(48, rawThickness));
+  const minEdge = Math.max(120, Math.min(width, height));
+  return Math.max(1, Math.round(clamped * (minEdge / 1080)));
+}
+
+/**
+ * Resolves the exact pixel cell corner radius scaled proportionally to the canvas short edge
+ * (baseline 1080px). Returns 0 when border is disabled or cornerRadius <= 0.
+ */
+export function resolveBorderCornerRadiusPx(
+  width: number,
+  height: number,
+  borderConfig?: ContactSheetBorderConfig
+): number {
+  if (!borderConfig || !borderConfig.enabled) return 0;
+  const rawRadius = Number(borderConfig.cornerRadius ?? 0);
+  if (!Number.isFinite(rawRadius) || rawRadius <= 0) return 0;
+  const clamped = Math.max(0, Math.min(64, rawRadius));
+  const minEdge = Math.max(120, Math.min(width, height));
+  return Math.max(0, Math.round(clamped * (minEdge / 1080)));
+}
+
 /**
  * Computes the exact bounding box for each slot on a Contact Sheet.
  * - In standard mode (`!autoPackRows`), uses a uniform `cols × rows` matrix of `cols * rows` slots (so if 1 photo was removed, the last slot remains as an empty black cell).
  * - In auto-optimized gapless mode (`autoPackRows === true` and `perSheet < cols * rows`), distributes `perSheet` slots across `rows` rows so every row fills 100% of the canvas width with zero empty spaces.
+ * - When `gapPx > 0`, shrinks cell dimensions proportionally so borders sit strictly BETWEEN photos
+ *   (and around the outer sheet perimeter when `includeOuterBorder === true`) without ever overlaying photo edges.
  */
 export function computeSheetCellRects(
   width: number,
   height: number,
   gridPreset: GridPreset,
-  autoPackRows = false
+  autoPackRows = false,
+  gapPx = 0,
+  includeOuterBorder = false
 ): SheetCellRect[] {
   const cols = Math.max(1, gridPreset.cols);
   const rows = Math.max(1, gridPreset.rows);
   const totalSlots = Math.max(1, gridPreset.perSheet);
+  const rawGap = Math.max(0, Math.round(gapPx));
+  // Guard gap so cells always retain positive dimensions even on small preview canvases
+  const maxSafeGapX = Math.max(0, Math.floor((width - cols) / Math.max(1, cols + (includeOuterBorder ? 1 : -1))));
+  const maxSafeGapY = Math.max(0, Math.floor((height - rows) / Math.max(1, rows + (includeOuterBorder ? 1 : -1))));
+  const gap = Math.min(rawGap, maxSafeGapX, maxSafeGapY);
+  const outer = includeOuterBorder ? gap : 0;
+  const innerW = Math.max(cols, width - outer * 2);
+  const innerH = Math.max(rows, height - outer * 2);
 
   if (autoPackRows && totalSlots < cols * rows) {
     const rects: SheetCellRect[] = [];
     const activeRows = Math.min(rows, totalSlots);
     const basePerRow = Math.floor(totalSlots / activeRows);
     const extraRows = totalSlots % activeRows;
+    const availH = Math.max(activeRows, innerH - gap * (activeRows - 1));
 
     let slotIdx = 0;
     for (let r = 0; r < activeRows; r++) {
       const colsInThisRow = basePerRow + (r < extraRows ? 1 : 0);
-      const cy = Math.round((r * height) / activeRows);
-      const cellH = Math.round(((r + 1) * height) / activeRows) - cy;
+      const y0 = outer + Math.round((r * availH) / activeRows) + r * gap;
+      const y1 = outer + Math.round(((r + 1) * availH) / activeRows) + r * gap;
+      const cellH = Math.max(1, y1 - y0);
+      const availW = Math.max(colsInThisRow, innerW - gap * (colsInThisRow - 1));
 
       for (let c = 0; c < colsInThisRow; c++) {
-        const cx = Math.round((c * width) / colsInThisRow);
-        const cellW = Math.round(((c + 1) * width) / colsInThisRow) - cx;
+        const x0 = outer + Math.round((c * availW) / colsInThisRow) + c * gap;
+        const x1 = outer + Math.round(((c + 1) * availW) / colsInThisRow) + c * gap;
+        const cellW = Math.max(1, x1 - x0);
         rects.push({
           idx: slotIdx,
           row: r,
           col: c,
-          cx,
-          cy,
+          cx: x0,
+          cy: y0,
           cellW,
           cellH,
         });
@@ -1191,22 +1250,24 @@ export function computeSheetCellRects(
   }
 
   const matrixSlots = Math.max(totalSlots, cols * rows);
+  const availW = Math.max(cols, innerW - gap * (cols - 1));
+  const availH = Math.max(rows, innerH - gap * (rows - 1));
   const rects: SheetCellRect[] = [];
   for (let idx = 0; idx < matrixSlots; idx++) {
     const r = Math.floor(idx / cols);
     const c = idx % cols;
-    const cx = Math.round((c * width) / cols);
-    const cy = Math.round((r * height) / rows);
-    const cellW = Math.round(((c + 1) * width) / cols) - cx;
-    const cellH = Math.round(((r + 1) * height) / rows) - cy;
+    const x0 = outer + Math.round((c * availW) / cols) + c * gap;
+    const x1 = outer + Math.round(((c + 1) * availW) / cols) + c * gap;
+    const y0 = outer + Math.round((r * availH) / rows) + r * gap;
+    const y1 = outer + Math.round(((r + 1) * availH) / rows) + r * gap;
     rects.push({
       idx,
       row: r,
       col: c,
-      cx,
-      cy,
-      cellW,
-      cellH,
+      cx: x0,
+      cy: y0,
+      cellW: Math.max(1, x1 - x0),
+      cellH: Math.max(1, y1 - y0),
     });
   }
   return rects;
@@ -1601,7 +1662,8 @@ export async function renderContactSheetToCanvas(
   watermark?: ContactSheetWatermarkConfig,
   onCellRectsComputed?: (rects: SheetCellRect[], canvasW: number, canvasH: number) => void,
   forcePreview = false,
-  interactiveQuality = false
+  interactiveQuality = false,
+  borderConfig?: ContactSheetBorderConfig
 ): Promise<void> {
   const width = Math.max(2, Math.round(aspectPreset.width * scale));
   const height = Math.max(2, Math.round(aspectPreset.height * scale));
@@ -1630,8 +1692,17 @@ export async function renderContactSheetToCanvas(
         : new Set(selectedCellIndices)
       : null;
 
-  // Pure black background for any empty cell slots
-  ctx.fillStyle = '#000000';
+  const effectiveBorder = borderConfig ?? page.borderConfig ?? DEFAULT_CONTACT_SHEET_BORDER;
+  const borderGapPx = resolveBorderGapPx(width, height, effectiveBorder);
+  const borderCornerRadiusPx = resolveBorderCornerRadiusPx(width, height, effectiveBorder);
+  const includeOuterBorder = borderGapPx > 0 && effectiveBorder.scope === 'all';
+  const safeBorderColor =
+    effectiveBorder.color && /^#[0-9a-fA-F]{3,8}$/.test(effectiveBorder.color.trim())
+      ? effectiveBorder.color.trim()
+      : '#000000';
+
+  // Background fills gaps between cells (and optional outer margin) cleanly with zero overlay on photos
+  ctx.fillStyle = borderGapPx > 0 || borderCornerRadiusPx > 0 ? safeBorderColor : '#000000';
   ctx.fillRect(0, 0, width, height);
 
   const isJustified = page.layoutMode === 'justified';
@@ -1639,20 +1710,32 @@ export async function renderContactSheetToCanvas(
     ? computePhotoAspectList(page.photos, loadedTiles)
     : undefined;
 
-  const cellRects = isJustified
-    ? computeJustifiedSheetCellRects(
-        width,
-        height,
-        page.photos,
-        0,
-        tileAspectOverrides
-      )
-    : computeSheetCellRects(
-        width,
-        height,
-        gridPreset,
-        Boolean(page.autoPackRows)
-      );
+  let cellRects: SheetCellRect[];
+  if (isJustified) {
+    const outer = includeOuterBorder ? borderGapPx : 0;
+    const innerW = Math.max(1, width - outer * 2);
+    const innerH = Math.max(1, height - outer * 2);
+    const rawRects = computeJustifiedSheetCellRects(
+      innerW,
+      innerH,
+      page.photos,
+      borderGapPx,
+      tileAspectOverrides
+    );
+    cellRects =
+      outer > 0
+        ? rawRects.map((r) => ({ ...r, cx: r.cx + outer, cy: r.cy + outer }))
+        : rawRects;
+  } else {
+    cellRects = computeSheetCellRects(
+      width,
+      height,
+      gridPreset,
+      Boolean(page.autoPackRows),
+      borderGapPx,
+      includeOuterBorder
+    );
+  }
 
   if (!forExport && onCellRectsComputed) {
     onCellRectsComputed(cellRects, width, height);
@@ -1673,8 +1756,12 @@ export async function renderContactSheetToCanvas(
     const photo = page.photos[idx];
 
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(cx, cy, cellW, cellH);
+    if (borderCornerRadiusPx > 0) {
+      traceRoundedRectPath(ctx, cx, cy, cellW, cellH, borderCornerRadiusPx);
+    } else {
+      ctx.beginPath();
+      ctx.rect(cx, cy, cellW, cellH);
+    }
     ctx.clip();
 
     if (!photo) {
@@ -1684,7 +1771,19 @@ export async function renderContactSheetToCanvas(
       if (dropTargetIndex === idx) {
         ctx.strokeStyle = 'rgba(16, 185, 129, 0.95)';
         ctx.lineWidth = Math.max(3, Math.round(6 * scale));
-        ctx.strokeRect(cx + 2, cy + 2, cellW - 4, cellH - 4);
+        if (borderCornerRadiusPx > 0) {
+          traceRoundedRectPath(
+            ctx,
+            cx + 2,
+            cy + 2,
+            cellW - 4,
+            cellH - 4,
+            Math.max(0, borderCornerRadiusPx - 2)
+          );
+          ctx.stroke();
+        } else {
+          ctx.strokeRect(cx + 2, cy + 2, cellW - 4, cellH - 4);
+        }
       }
       ctx.restore();
       continue;
@@ -1835,14 +1934,11 @@ export async function renderContactSheetToCanvas(
       ctx.restore();
     }
 
-    // Hairline separator between cells. Active/multi-selection and drop-target borders
-    // render in the GPU-composited CSS overlay with var(--st-accent) for 0ms instant response.
+    // Borders are now non-overlaying layout gaps filled by the canvas background color.
+    // Active/multi-selection and drop-target borders render in the GPU CSS overlay.
     void selectedSet;
     void activeHoverIndex;
     void dropTargetIndex;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
-    ctx.lineWidth = Math.max(1, Math.round(1.5 * scale));
-    ctx.strokeRect(cx, cy, cellW, cellH);
 
     ctx.restore();
   }

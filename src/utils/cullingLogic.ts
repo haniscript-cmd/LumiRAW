@@ -1513,9 +1513,11 @@ export function buildContactSheetPages(
           photos: slice,
           outputFilename: `${filenamePrefix}_Sheet_${paddedNum}.jpg`,
           aspectPreset: effectiveAspect,
+          customAspect: override?.customAspect,
           gridPreset: effectiveGrid,
           fitMode: effectiveFit,
           layoutMode: override?.layoutMode,
+          borderConfig: override?.borderConfig,
           autoPackRows:
             overflowPhotos.length === 0 && slice.length === rawSlice.length
               ? override?.autoPackRows
@@ -1556,8 +1558,10 @@ export function buildContactSheetPages(
           photos: slice,
           outputFilename: `${filenamePrefix}_Sheet_${paddedNum}.jpg`,
           aspectPreset: effectiveAspect,
+          customAspect: rawOverride?.customAspect,
           gridPreset: effectiveGrid,
           fitMode: effectiveFit,
+          borderConfig: rawOverride?.borderConfig,
           autoPackRows: false,
         });
         pageNum++;
@@ -1573,7 +1577,9 @@ export function buildContactSheetPages(
           !applyAspectGlobally ||
           slideOverrides[slideKey]?.gridPreset ||
           slideOverrides[slideKey]?.aspectPreset ||
-          slideOverrides[slideKey]?.layoutMode
+          slideOverrides[slideKey]?.layoutMode ||
+          slideOverrides[slideKey]?.borderConfig ||
+          slideOverrides[slideKey]?.customAspect
             ? slideOverrides[slideKey]
             : undefined;
         const effectiveGrid = override?.gridPreset || gridPreset;
@@ -1595,9 +1601,11 @@ export function buildContactSheetPages(
           photos: slice,
           outputFilename: `${filenamePrefix}_Sheet_${paddedNum}.jpg`,
           aspectPreset: effectiveAspect,
+          customAspect: override?.customAspect,
           gridPreset: effectiveGrid,
           fitMode: effectiveFit,
           layoutMode: override?.layoutMode,
+          borderConfig: override?.borderConfig,
           autoPackRows: override?.autoPackRows,
         });
         pageNum++;
@@ -2826,6 +2834,7 @@ export function applyJustifiedSingleSlide(
       layoutMode: 'justified',
       fitMode: 'contain',
       aspectPreset: fittedAspect,
+      customAspect: false,
       autoPackRows: false,
       gridPreset: buildJustifiedGridPresetForCount(Math.min(safeMax, Math.max(1, targetSlide.photos.length))),
     };
@@ -2900,6 +2909,9 @@ export function applyJustifiedSingleSlide(
           aspectPreset: keepJustified
             ? computeOptimalJustifiedAspectPreset(chunk)
             : prevOv?.aspectPreset || catPages[i]?.aspectPreset,
+          customAspect: keepJustified
+            ? false
+            : prevOv?.customAspect ?? catPages[i]?.customAspect,
           gridPreset: keepJustified
             ? buildJustifiedGridPresetForCount(chunk.length)
             : prevOv?.gridPreset || catPages[i]?.gridPreset || buildJustifiedGridPresetForCount(chunk.length),
@@ -2912,6 +2924,7 @@ export function applyJustifiedSingleSlide(
           ...prevOv,
           photoIds: chunk.map((p) => p.id),
           aspectPreset: prevOv?.aspectPreset || catPages[i]?.aspectPreset,
+          customAspect: prevOv?.customAspect ?? catPages[i]?.customAspect,
           gridPreset: prevOv?.gridPreset || catPages[i]?.gridPreset,
           fitMode: prevOv?.fitMode || catPages[i]?.fitMode,
           autoPackRows: prevOv?.autoPackRows ?? catPages[i]?.autoPackRows,
@@ -2963,6 +2976,7 @@ export function applyJustifiedGlobal(
       nextOverrides[slideKey] = {
         photoIds: slice.map((p) => p.id),
         aspectPreset: computeOptimalJustifiedAspectPreset(slice),
+        customAspect: false,
         gridPreset: buildJustifiedGridPresetForCount(slice.length),
         autoPackRows: false,
         fitMode: 'contain',

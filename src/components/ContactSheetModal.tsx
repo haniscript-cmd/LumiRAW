@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowLeftRight,
   Check,
@@ -23,6 +23,7 @@ import {
   AspectRatioPreset,
   AspectRatioPresetId,
   Category,
+  ContactSheetBorderConfig,
   ContactSheetCellCrop,
   ContactSheetLayoutMode,
   ContactSheetPage,
@@ -67,6 +68,7 @@ import {
   computePhotoAspectList,
   computeSheetCellRects,
   computeTightJustifiedAspectFromAspects,
+  DEFAULT_CONTACT_SHEET_BORDER,
   ensurePhotosBaseDimensionsLoaded,
   getCachedFullResTile,
   getCachedPreviewHiResTile,
@@ -76,6 +78,8 @@ import {
   preloadContactSheetPageTiles,
   renderContactSheetToCanvas,
   renderSlideCompositeThumb,
+  resolveBorderCornerRadiusPx,
+  resolveBorderGapPx,
   SheetCellRect,
 } from '../utils/contactSheetRenderer';
 import {
@@ -116,6 +120,8 @@ import {
 } from './MarqueeSelectionBox';
 
 const WATERMARK_STORAGE_KEY = 'lumiraw_contact_sheet_watermark_v1';
+const BORDER_STORAGE_KEY = 'lumiraw_contact_sheet_border_v1';
+const BORDER_APPLY_GLOBALLY_STORAGE_KEY = 'lumiraw_contact_sheet_border_global_v1';
 
 const DEFAULT_WATERMARK_CONFIG: ContactSheetWatermarkConfig = {
   enabled: false,
@@ -126,6 +132,44 @@ const DEFAULT_WATERMARK_CONFIG: ContactSheetWatermarkConfig = {
   position: 'tiled',
   sizeScale: 1.0,
 };
+
+function loadInitialBorderConfig(): ContactSheetBorderConfig {
+  try {
+    const raw = localStorage.getItem(BORDER_STORAGE_KEY);
+    if (!raw) return DEFAULT_CONTACT_SHEET_BORDER;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_CONTACT_SHEET_BORDER;
+    const thickness = Number(parsed.thickness);
+    const cornerRadius = Number(parsed.cornerRadius);
+    const color =
+      typeof parsed.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(parsed.color.trim())
+        ? parsed.color.trim()
+        : DEFAULT_CONTACT_SHEET_BORDER.color;
+    return {
+      enabled: parsed.enabled !== false,
+      thickness: Number.isFinite(thickness)
+        ? Math.max(1, Math.min(48, Math.round(thickness)))
+        : DEFAULT_CONTACT_SHEET_BORDER.thickness,
+      color,
+      scope: parsed.scope === 'all' ? 'all' : 'cells',
+      cornerRadius: Number.isFinite(cornerRadius)
+        ? Math.max(0, Math.min(64, Math.round(cornerRadius)))
+        : 0,
+    };
+  } catch {
+    return DEFAULT_CONTACT_SHEET_BORDER;
+  }
+}
+
+function loadInitialApplyBorderGlobally(): boolean {
+  try {
+    const raw = localStorage.getItem(BORDER_APPLY_GLOBALLY_STORAGE_KEY);
+    if (raw === null) return true;
+    return raw !== 'false';
+  } catch {
+    return true;
+  }
+}
 
 function loadInitialWatermarkConfig(): ContactSheetWatermarkConfig {
   try {
@@ -206,6 +250,7 @@ interface ShiftDragSwapState {
   clientX: number;
   clientY: number;
   dropTargetCellIdx: number | null;
+  hoveredSlideKey?: string | null;
 }
 
 interface ContactSheetHistorySnapshot {
@@ -456,6 +501,10 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
   const [showFilenameOnSheet, setShowFilenameOnSheet] = useState(true);
   const [filenameStyle, setFilenameStyle] = useState<FilenameOverlayStyle>('blur');
+  const [borderConfig, setBorderConfig] = useState<ContactSheetBorderConfig>(loadInitialBorderConfig);
+  const [applyBorderGlobally, setApplyBorderGlobally] = useState<boolean>(
+    loadInitialApplyBorderGlobally
+  );
   const [watermark, setWatermark] = useState<ContactSheetWatermarkConfig>(loadInitialWatermarkConfig);
   const [watermarkFonts, setWatermarkFonts] = useState<string[]>(() =>
     normalizeSystemFontList([
@@ -497,6 +546,22 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       // Ignore storage quota errors
     }
   }, [watermark]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BORDER_STORAGE_KEY, JSON.stringify(borderConfig));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [borderConfig]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BORDER_APPLY_GLOBALLY_STORAGE_KEY, String(applyBorderGlobally));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [applyBorderGlobally]);
   const stampExactExtension = true;
   const [layoutModeTab, setLayoutModeTab] = useState<ContactSheetLayoutMode>('matrix');
   const [smartGridMaxPerSlide, setSmartGridMaxPerSlide] = useState<number>(6);
@@ -521,6 +586,9 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     startY: number;
     initialPanX: number;
     initialPanY: number;
+    didPan: boolean;
+    downClientX: number;
+    downClientY: number;
   } | null>(null);
   const scopePaintRef = useRef<{
     active: boolean;
@@ -539,7 +607,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   );
   const [isDraggingCell, setIsDraggingCell] = useState(false);
   const [shiftDragState, setShiftDragState] = useState<ShiftDragSwapState | null>(null);
-  const [slideTransitionDir, setSlideTransitionDir] = useState<'next' | 'prev' | null>(null);
+  const [, setSlideTransitionDir] = useState<'next' | 'prev' | null>(null);
   const jobsSnapshot = useSyncExternalStore(
     subscribeBackgroundJobs,
     getBackgroundJobsSnapshot,
@@ -599,7 +667,8 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   });
   const [slideStripScrollTop, setSlideStripScrollTop] = useState(0);
   const [slideStripHeight, setSlideStripHeight] = useState(640);
-  const lastEdgeAutoSlideTimeRef = useRef<number>(0);
+  const lastHoverSlideKeyRef = useRef<string | null>(null);
+  const lastRenderedSlideKeyRef = useRef<string | null>(null);
   const [fittedStageSize, setFittedStageSize] = useState<{ width: number; height: number }>({
     width: 340,
     height: 425,
@@ -1196,12 +1265,58 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
   const currentPage = pages[activePageIndex] || pages[0] || null;
   const activeAspectPreset = useMemo(() => {
-    if (currentPage?.layoutMode === 'justified' && currentPage.photos.length > 0) {
+    if (
+      currentPage?.layoutMode === 'justified' &&
+      !currentPage.customAspect &&
+      currentPage.photos.length > 0
+    ) {
       const aspects = computePhotoAspectList(currentPage.photos);
       return computeTightJustifiedAspectFromAspects(aspects);
     }
     return currentPage?.aspectPreset || globalAspectPreset;
   }, [currentPage, globalAspectPreset, tileAspectVersion]);
+  const activeBorderConfig = useMemo<ContactSheetBorderConfig>(
+    () =>
+      applyBorderGlobally
+        ? borderConfig
+        : currentPage?.borderConfig || borderConfig,
+    [applyBorderGlobally, borderConfig, currentPage?.borderConfig]
+  );
+  const updateBorderConfig = useCallback(
+    (updater: (prev: ContactSheetBorderConfig) => ContactSheetBorderConfig) => {
+      if (applyBorderGlobally || !currentPage) {
+        setBorderConfig((prev) => updater(prev));
+        if (applyBorderGlobally) {
+          updateSlideOverrides((prev) => {
+            let changed = false;
+            const next: Record<string, ContactSheetSlideOverride> = {};
+            for (const [k, ov] of Object.entries(prev)) {
+              if (ov && ov.borderConfig !== undefined) {
+                changed = true;
+                const copy = { ...ov };
+                delete copy.borderConfig;
+                next[k] = copy;
+              } else if (ov) {
+                next[k] = ov;
+              }
+            }
+            return changed ? next : prev;
+          });
+        }
+      } else {
+        const slideKey = currentPage.slideKey;
+        const baseBorder = currentPage.borderConfig || borderConfig;
+        updateSlideOverrides((prev) => ({
+          ...prev,
+          [slideKey]: {
+            ...prev[slideKey],
+            borderConfig: updater(prev[slideKey]?.borderConfig || baseBorder),
+          },
+        }));
+      }
+    },
+    [applyBorderGlobally, borderConfig, currentPage, updateSlideOverrides]
+  );
   const activeGridPreset = currentPage?.gridPreset || globalGridPreset;
   const activeFitMode = currentPage?.fitMode || globalFitMode;
 
@@ -1233,17 +1348,13 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     selectedCellIndex !== null ? currentPage?.photos[selectedCellIndex] || null : null;
 
   const navigateToSlide = useCallback(
-    (nextIndex: number, dir?: 'next' | 'prev') => {
+    (nextIndex: number, _dir?: 'next' | 'prev') => {
       if (pages.length === 0) return;
       const clamped = Math.max(0, Math.min(pages.length - 1, nextIndex));
       if (clamped === activePageIndex) return;
-      const direction = dir || (clamped > activePageIndex ? 'next' : 'prev');
-      setSlideTransitionDir(direction);
+      setSlideTransitionDir(null);
       setActivePageIndex(clamped);
       setSelectedCellIndices(new Set());
-      window.setTimeout(() => {
-        setSlideTransitionDir(null);
-      }, 200);
     },
     [pages.length, activePageIndex]
   );
@@ -1282,8 +1393,9 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     }
   }, [open, activePageIndex]);
 
-  // Dynamically measure center stage viewport and fit collage canvas box
-  useEffect(() => {
+  // Synchronously measure center stage viewport and fit collage canvas box so slides of
+  // differing aspect ratios switch cleanly with zero 1-frame size jump
+  useLayoutEffect(() => {
     const viewportEl = stageViewportRef.current;
     if (!open || !viewportEl) return;
 
@@ -1310,7 +1422,6 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     };
 
     updateFittedSize();
-    const rafId = window.requestAnimationFrame(updateFittedSize);
 
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -1320,7 +1431,6 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     window.addEventListener('resize', updateFittedSize);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
       if (ro) ro.disconnect();
       window.removeEventListener('resize', updateFittedSize);
     };
@@ -1330,6 +1440,26 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     activeAspectPreset.height,
     activePageIndex,
   ]);
+
+  // Idle preload of adjacent slides so Next/Prev and Alt+Drag sidebar hovers render instantaneously
+  useEffect(() => {
+    if (!open || pages.length <= 1) return;
+    const neighbors = [pages[activePageIndex + 1], pages[activePageIndex - 1]].filter(
+      (pg): pg is ContactSheetPage => Boolean(pg)
+    );
+    if (neighbors.length === 0) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      for (const pg of neighbors) {
+        void preloadContactSheetPageTiles(pg, false, false);
+      }
+    }, 60);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, activePageIndex, pages]);
 
   const resolveCellIndexFromCoords = useCallback(
     (
@@ -1374,20 +1504,24 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
           cellH: cr.cellH * sy,
         }));
       } else {
+        const fbGap = resolveBorderGapPx(rect.width, rect.height, activeBorderConfig);
+        const fbOuter = fbGap > 0 && activeBorderConfig.scope === 'all' ? fbGap : 0;
         cellRects =
           currentPage?.layoutMode === 'justified'
             ? computeJustifiedSheetCellRects(
-                rect.width,
-                rect.height,
+                Math.max(1, rect.width - fbOuter * 2),
+                Math.max(1, rect.height - fbOuter * 2),
                 currentPage.photos,
-                0,
+                fbGap,
                 computePhotoAspectList(currentPage.photos)
-              )
+              ).map((r) => (fbOuter > 0 ? { ...r, cx: r.cx + fbOuter, cy: r.cy + fbOuter } : r))
             : computeSheetCellRects(
                 rect.width,
                 rect.height,
                 activeGridPreset,
-                Boolean(currentPage?.autoPackRows)
+                Boolean(currentPage?.autoPackRows),
+                fbGap,
+                fbOuter > 0
               );
       }
 
@@ -1424,6 +1558,10 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         }
       }
 
+      if (activeBorderConfig.enabled && activeBorderConfig.thickness > 0) {
+        return null;
+      }
+
       const fallback = cellRects[0] || {
         idx: 0,
         cellW: rect.width / Math.max(1, activeGridPreset.cols),
@@ -1438,6 +1576,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     },
     [
       activeGridPreset,
+      activeBorderConfig,
       currentPage?.autoPackRows,
       currentPage?.layoutMode,
       currentPage?.photos,
@@ -1446,31 +1585,25 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     ]
   );
 
-  // Global mousemove / mouseup during Shift+Drag cell swap
+  // Global mousemove / mouseup during Alt+Drag cell swap (hover right-sidebar slides to jump sheets)
   useEffect(() => {
     if (!shiftDragState) return;
 
     const handleWindowMouseMove = (e: MouseEvent) => {
-      const canvas = previewCanvasRef.current;
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      const now = Date.now();
+      const elUnderCursor = document.elementFromPoint(e.clientX, e.clientY);
+      const slideEl = elUnderCursor?.closest?.('[data-slide-key]') as HTMLElement | null;
+      const hoveredKey = slideEl ? slideEl.getAttribute('data-slide-key') : null;
 
-      const edgeThreshold = 14;
-      if (
-        e.clientX < rect.left - edgeThreshold &&
-        activePageIndex > 0 &&
-        now - lastEdgeAutoSlideTimeRef.current > 460
-      ) {
-        lastEdgeAutoSlideTimeRef.current = now;
-        navigateToSlide(activePageIndex - 1, 'prev');
-      } else if (
-        e.clientX > rect.right + edgeThreshold &&
-        activePageIndex < pages.length - 1 &&
-        now - lastEdgeAutoSlideTimeRef.current > 460
-      ) {
-        lastEdgeAutoSlideTimeRef.current = now;
-        navigateToSlide(activePageIndex + 1, 'next');
+      if (hoveredKey) {
+        if (hoveredKey !== lastHoverSlideKeyRef.current) {
+          lastHoverSlideKeyRef.current = hoveredKey;
+          const targetIdx = pages.findIndex((p) => p.slideKey === hoveredKey);
+          if (targetIdx !== -1 && targetIdx !== activePageIndex) {
+            navigateToSlide(targetIdx);
+          }
+        }
+      } else {
+        lastHoverSlideKeyRef.current = null;
       }
 
       const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
@@ -1481,6 +1614,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
               clientX: e.clientX,
               clientY: e.clientY,
               dropTargetCellIdx: hit && hit.insideCanvas ? hit.cellIdx : null,
+              hoveredSlideKey: hoveredKey,
             }
           : null
       );
@@ -1488,8 +1622,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
     const handleWindowMouseUp = (e: MouseEvent) => {
       const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
-      const targetCellIdx =
-        hit && hit.insideCanvas ? hit.cellIdx : shiftDragState.dropTargetCellIdx;
+      const targetCellIdx = hit && hit.insideCanvas ? hit.cellIdx : null;
 
       if (currentPage && targetCellIdx !== null && targetCellIdx >= 0) {
         const isSameCell =
@@ -1512,14 +1645,24 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         }
       }
 
+      lastHoverSlideKeyRef.current = null;
       setShiftDragState(null);
+    };
+
+    const handleWindowKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        lastHoverSlideKeyRef.current = null;
+        setShiftDragState(null);
+      }
     };
 
     window.addEventListener('mousemove', handleWindowMouseMove);
     window.addEventListener('mouseup', handleWindowMouseUp);
+    window.addEventListener('keydown', handleWindowKeyDown);
     return () => {
       window.removeEventListener('mousemove', handleWindowMouseMove);
       window.removeEventListener('mouseup', handleWindowMouseUp);
+      window.removeEventListener('keydown', handleWindowKeyDown);
     };
   }, [
     shiftDragState,
@@ -1722,11 +1865,15 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
           });
         },
         true,
-        isInteractive
+        isInteractive,
+        activeBorderConfig
       );
     };
 
-    if (!isInteractive && exportResolutionIdx >= 4) {
+    const isSlideSwitch = lastRenderedSlideKeyRef.current !== slideKey;
+    lastRenderedSlideKeyRef.current = slideKey;
+
+    if (!isInteractive && !isSlideSwitch && exportResolutionIdx >= 4) {
       const timer = window.setTimeout(runRender, 40);
       return () => window.clearTimeout(timer);
     }
@@ -1747,6 +1894,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     isDraggingCell,
     isPanningSheet,
     watermark,
+    activeBorderConfig,
     tileAspectVersion,
   ]);
 
@@ -1843,6 +1991,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
             next[k] = {
               ...ov,
               aspectPreset: undefined,
+              customAspect: true,
             };
           }
         }
@@ -1854,6 +2003,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         [currentPage.slideKey]: {
           ...prev[currentPage.slideKey],
           aspectPreset: preset,
+          customAspect: true,
         },
       }));
     }
@@ -2087,34 +2237,67 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     if (e.button !== 0 || !currentPage) return;
     e.stopPropagation();
 
-    // When whole-sheet zoom > 1, drag pans the entire slide smoothly (unless Shift/Ctrl held)
-    if (sheetZoom > 1 && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+    // Alt + Drag: drag & swap/move cell across cells or hover right-sidebar slides
+    if (e.altKey && !e.shiftKey) {
+      const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
+      const targetPhoto = hit ? currentPage.photos[hit.cellIdx] : null;
+      if (!hit || !targetPhoto) return;
       e.preventDefault();
-      setIsPanningSheet(true);
-      sheetPanStartRef.current = {
+      setSelectedCellIndex(hit.cellIdx);
+      if (selectedCellIndices.size > 0) {
+        setSelectedCellIndices(new Set());
+      }
+      lastHoverSlideKeyRef.current = null;
+      setShiftDragState({
+        photo: targetPhoto,
+        sourcePage: currentPage,
+        sourcePageIndex: activePageIndex,
+        sourceCellIdx: hit.cellIdx,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        dropTargetCellIdx: hit.cellIdx,
+        hoveredSlideKey: null,
+      });
+      return;
+    }
+
+    // Shift + Drag: reposition/pan photo inside its own cell
+    if (e.shiftKey && !e.altKey) {
+      const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
+      const targetPhoto = hit ? currentPage.photos[hit.cellIdx] : null;
+      if (!hit || !targetPhoto) return;
+      e.preventDefault();
+      setSelectedCellIndex(hit.cellIdx);
+      if (selectedCellIndices.size > 0) {
+        setSelectedCellIndices(new Set());
+      }
+      pushUndoSnapshot();
+      const cropKey = getContactSheetCellCropKey(currentPage.categoryId, targetPhoto.id);
+      const existing = cellCrops[cropKey] || { zoom: 1, panX: 0, panY: 0 };
+
+      setIsDraggingCell(true);
+      dragStateRef.current = {
+        cellIdx: hit.cellIdx,
+        cropKey,
         startX: e.clientX,
         startY: e.clientY,
-        initialPanX: sheetPan.x,
-        initialPanY: sheetPan.y,
+        initialPanX: existing.panX,
+        initialPanY: existing.panY,
+        initialZoom: existing.zoom,
+        cellWidthPx: hit.cellWidthPx,
+        cellHeightPx: hit.cellHeightPx,
       };
       return;
     }
 
-    const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
-    if (!hit) {
-      setSelectedCellIndex(null);
-      setSelectedCellIndices(new Set());
-      return;
-    }
-
-    const targetPhoto = currentPage.photos[hit.cellIdx];
-    if (!targetPhoto) {
-      setSelectedCellIndex(null);
-      setSelectedCellIndices(new Set());
-      return;
-    }
-
+    // Ctrl/Cmd + Click: multi-select cells
     if (e.ctrlKey || e.metaKey) {
+      const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
+      if (!hit || !currentPage.photos[hit.cellIdx]) {
+        setSelectedCellIndex(null);
+        setSelectedCellIndices(new Set());
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       setSelectedCellIndex(hit.cellIdx);
@@ -2130,50 +2313,46 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       return;
     }
 
-    setSelectedCellIndex(hit.cellIdx);
-    if (selectedCellIndices.size > 0 && !e.shiftKey) {
-      setSelectedCellIndices(new Set());
-    }
-
-    if (e.shiftKey) {
+    // Normal Click + Drag: click selects cell (4px threshold); drag pans sheet when zoomed
+    if (sheetZoom > 1) {
       e.preventDefault();
-      lastEdgeAutoSlideTimeRef.current = Date.now();
-      setShiftDragState({
-        photo: targetPhoto,
-        sourcePage: currentPage,
-        sourcePageIndex: activePageIndex,
-        sourceCellIdx: hit.cellIdx,
-        clientX: e.clientX,
-        clientY: e.clientY,
-        dropTargetCellIdx: hit.cellIdx,
-      });
+      sheetPanStartRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        initialPanX: sheetPan.x,
+        initialPanY: sheetPan.y,
+        didPan: false,
+        downClientX: e.clientX,
+        downClientY: e.clientY,
+      };
       return;
     }
 
-    pushUndoSnapshot();
-    const cropKey = getContactSheetCellCropKey(currentPage.categoryId, targetPhoto.id);
-    const existing = cellCrops[cropKey] || { zoom: 1, panX: 0, panY: 0 };
-
-    setIsDraggingCell(true);
-    dragStateRef.current = {
-      cellIdx: hit.cellIdx,
-      cropKey,
-      startX: e.clientX,
-      startY: e.clientY,
-      initialPanX: existing.panX,
-      initialPanY: existing.panY,
-      initialZoom: existing.zoom,
-      cellWidthPx: hit.cellWidthPx,
-      cellHeightPx: hit.cellHeightPx,
-    };
+    const hit = resolveCellIndexFromCoords(e.clientX, e.clientY);
+    if (!hit || !currentPage.photos[hit.cellIdx]) {
+      setSelectedCellIndex(null);
+      setSelectedCellIndices(new Set());
+      return;
+    }
+    setSelectedCellIndex(hit.cellIdx);
+    if (selectedCellIndices.size > 0) {
+      setSelectedCellIndices(new Set());
+    }
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (shiftDragState) return;
-    if (isPanningSheet && sheetPanStartRef.current) {
+    if (sheetPanStartRef.current) {
       const st = sheetPanStartRef.current;
       const dx = e.clientX - st.startX;
       const dy = e.clientY - st.startY;
+      if (!st.didPan && Math.hypot(dx, dy) <= 4) {
+        return;
+      }
+      if (!st.didPan) {
+        st.didPan = true;
+        setIsPanningSheet(true);
+      }
       setSheetPan({
         x: Math.round(st.initialPanX + dx),
         y: Math.round(st.initialPanY + dy),
@@ -2195,11 +2374,25 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     });
   };
 
-  const handleCanvasMouseUp = () => {
-    setIsPanningSheet(false);
+  const handleCanvasMouseUp = (isLeave = false) => {
+    const panStart = sheetPanStartRef.current;
     sheetPanStartRef.current = null;
+    setIsPanningSheet(false);
     setIsDraggingCell(false);
     dragStateRef.current = null;
+
+    if (!isLeave && panStart && !panStart.didPan && currentPage) {
+      const hit = resolveCellIndexFromCoords(panStart.downClientX, panStart.downClientY);
+      if (!hit || !currentPage.photos[hit.cellIdx]) {
+        setSelectedCellIndex(null);
+        setSelectedCellIndices(new Set());
+      } else {
+        setSelectedCellIndex(hit.cellIdx);
+        if (selectedCellIndices.size > 0) {
+          setSelectedCellIndices(new Set());
+        }
+      }
+    }
   };
 
   const handleCanvasDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -2324,6 +2517,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       showFilenameOnSheet,
       filenameStyle,
       watermark,
+      borderConfig,
       saveInSubfolders,
       targetNativeDir,
       targetDirHandle,
@@ -2376,6 +2570,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       showFilenameOnSheet,
       filenameStyle,
       watermark,
+      borderConfig,
       saveInSubfolders,
       targetNativeDir,
       targetDirHandle,
@@ -3702,6 +3897,223 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
               </div>
             </div>
 
+            {/* Collapsible Border Card (Non-overlaying spacing that resizes photos proportionally) */}
+            <div
+              data-testid="border-panel"
+              className="p-2.5 rounded-lg bg-[#0F1012] border border-neutral-800/80"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <PillSwitch
+                    checked={activeBorderConfig.enabled}
+                    testId="border-toggle-switch"
+                    ariaLabel="Enable Border"
+                    onChange={() =>
+                      updateBorderConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
+                    }
+                  />
+                  <span className="text-[11px] font-semibold text-neutral-200 truncate">
+                    Border
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[10px] text-neutral-400">Apply globally</span>
+                  <PillSwitch
+                    checked={applyBorderGlobally}
+                    testId="border-apply-globally-switch"
+                    ariaLabel="Apply border settings globally to all slides"
+                    onChange={() => {
+                      setApplyBorderGlobally((prev) => {
+                        const next = !prev;
+                        if (next) {
+                          updateSlideOverrides((ovPrev) => {
+                            let changed = false;
+                            const cleaned: Record<string, ContactSheetSlideOverride> = {};
+                            for (const [k, ov] of Object.entries(ovPrev)) {
+                              if (ov && ov.borderConfig !== undefined) {
+                                changed = true;
+                                const copy = { ...ov };
+                                delete copy.borderConfig;
+                                cleaned[k] = copy;
+                              } else if (ov) {
+                                cleaned[k] = ov;
+                              }
+                            }
+                            return changed ? cleaned : ovPrev;
+                          });
+                        }
+                        return next;
+                      });
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="st-collapse" data-open={activeBorderConfig.enabled ? 'true' : 'false'}>
+                <div className="st-collapse-inner">
+                  <div className="pt-2.5 space-y-2.5">
+
+                    {/* Border Color: Black / White / Custom */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-medium text-neutral-400 shrink-0">
+                        Color
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          data-testid="border-color-black-btn"
+                          onClick={() =>
+                            updateBorderConfig((prev) => ({ ...prev, color: '#000000' }))
+                          }
+                          className={`h-6 px-2 rounded-md border text-[10.5px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                            activeBorderConfig.color.toLowerCase() === '#000000'
+                              ? 'bg-[#1B1D21] border-amber-400/70 text-white'
+                              : 'bg-[#141518] border-neutral-800 text-neutral-400 hover:text-neutral-200'
+                          }`}
+                        >
+                          <span className="w-2.5 h-2.5 rounded-full bg-black border border-neutral-500 shrink-0" />
+                          <span>Black</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="border-color-white-btn"
+                          onClick={() =>
+                            updateBorderConfig((prev) => ({ ...prev, color: '#FFFFFF' }))
+                          }
+                          className={`h-6 px-2 rounded-md border text-[10.5px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                            activeBorderConfig.color.toLowerCase() === '#ffffff'
+                              ? 'bg-[#1B1D21] border-amber-400/70 text-white'
+                              : 'bg-[#141518] border-neutral-800 text-neutral-400 hover:text-neutral-200'
+                          }`}
+                        >
+                          <span className="w-2.5 h-2.5 rounded-full bg-white border border-neutral-400 shrink-0" />
+                          <span>White</span>
+                        </button>
+                        <label
+                          title="Choose custom border color"
+                          className={`h-6 w-7 rounded-md border flex items-center justify-center cursor-pointer overflow-hidden shrink-0 ${
+                            activeBorderConfig.color.toLowerCase() !== '#000000' &&
+                            activeBorderConfig.color.toLowerCase() !== '#ffffff'
+                              ? 'border-amber-400/70 ring-1 ring-amber-400/30'
+                              : 'border-neutral-700 hover:border-neutral-500'
+                          }`}
+                          style={{ backgroundColor: activeBorderConfig.color }}
+                        >
+                          <input
+                            type="color"
+                            data-testid="border-color-picker"
+                            aria-label="Custom border color"
+                            value={
+                              /^#[0-9a-fA-F]{6}$/.test(activeBorderConfig.color)
+                                ? activeBorderConfig.color
+                                : '#000000'
+                            }
+                            onChange={(e) =>
+                              updateBorderConfig((prev) => ({ ...prev, color: e.target.value }))
+                            }
+                            className="opacity-0 w-full h-full cursor-pointer"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Border Scope: Cells Only vs All Edges (outer margin) */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-medium text-neutral-400 shrink-0">
+                        Apply To
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="Border scope"
+                        className="grid grid-cols-2 bg-[#141518] border border-neutral-800 rounded-md p-0.5 flex-1 max-w-[168px]"
+                      >
+                        <button
+                          type="button"
+                          data-testid="border-scope-cells"
+                          onClick={() =>
+                            updateBorderConfig((prev) => ({ ...prev, scope: 'cells' }))
+                          }
+                          className={`py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                            activeBorderConfig.scope === 'cells'
+                              ? 'bg-[#1B1D21] text-white border border-neutral-700/70'
+                              : 'text-neutral-400 hover:text-neutral-200 border border-transparent'
+                          }`}
+                        >
+                          Cells Only
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="border-scope-all"
+                          onClick={() =>
+                            updateBorderConfig((prev) => ({ ...prev, scope: 'all' }))
+                          }
+                          className={`py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                            activeBorderConfig.scope === 'all'
+                              ? 'bg-[#1B1D21] text-white border border-neutral-700/70'
+                              : 'text-neutral-400 hover:text-neutral-200 border border-transparent'
+                          }`}
+                        >
+                          All Edges
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Border Thickness Slider */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-medium text-neutral-400">Thickness</span>
+                        <span className="font-mono text-neutral-300 tabular-nums">
+                          {activeBorderConfig.thickness} px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        data-testid="border-thickness-slider"
+                        aria-label="Border thickness"
+                        min={1}
+                        max={48}
+                        step={1}
+                        value={activeBorderConfig.thickness}
+                        onChange={(e) =>
+                          updateBorderConfig((prev) => ({
+                            ...prev,
+                            thickness: Math.max(1, Math.min(48, Number(e.target.value) || 1)),
+                          }))
+                        }
+                        className="w-full h-1.5 rounded-lg appearance-none bg-neutral-800 accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Round Edges Slider */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-medium text-neutral-400">Round Edges</span>
+                        <span className="font-mono text-neutral-300 tabular-nums">
+                          {activeBorderConfig.cornerRadius ?? 0} px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        data-testid="border-corner-radius-slider"
+                        aria-label="Border round edges"
+                        min={0}
+                        max={64}
+                        step={1}
+                        value={activeBorderConfig.cornerRadius ?? 0}
+                        onChange={(e) =>
+                          updateBorderConfig((prev) => ({
+                            ...prev,
+                            cornerRadius: Math.max(0, Math.min(64, Number(e.target.value) || 0)),
+                          }))
+                        }
+                        className="w-full h-1.5 rounded-lg appearance-none bg-neutral-800 accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* Collapsible Watermark Card (directly above Output & Resolution) */}
             <div
               data-testid="watermark-panel"
@@ -4195,25 +4607,15 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                           : undefined,
                       transformOrigin: 'center center',
                     }}
-                    className={`relative flex items-center justify-center max-w-full max-h-full shrink-0 ${
-                      !isPanningSheet && !isDraggingCell && sheetZoom <= 1 && slideTransitionDir
-                        ? 'transition-[transform,opacity] duration-150 ease-out'
-                        : ''
-                    } ${
-                      slideTransitionDir === 'next'
-                        ? 'translate-x-1.5 opacity-90'
-                        : slideTransitionDir === 'prev'
-                        ? '-translate-x-1.5 opacity-90'
-                        : 'translate-x-0 opacity-100'
-                    }`}
+                    className="relative flex items-center justify-center max-w-full max-h-full shrink-0"
                   >
                     <canvas
                       ref={previewCanvasRef}
                       data-testid="contact-sheet-preview-canvas"
                       onMouseDown={handleCanvasMouseDown}
                       onMouseMove={handleCanvasMouseMove}
-                      onMouseUp={handleCanvasMouseUp}
-                      onMouseLeave={handleCanvasMouseUp}
+                      onMouseUp={() => handleCanvasMouseUp(false)}
+                      onMouseLeave={() => handleCanvasMouseUp(true)}
                       onDoubleClick={handleCanvasDoubleClick}
                       onContextMenu={handleCanvasContextMenu}
                       className={`w-full h-full rounded ring-1 ring-neutral-800 shadow-2xl bg-[#000000] block ${
@@ -4241,21 +4643,32 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                         const ovH = useRendered
                           ? renderedOverlayState.canvasH
                           : Math.max(1, activeScaledDims.height);
+                        const fbGap = resolveBorderGapPx(ovW, ovH, activeBorderConfig);
+                        const fbOuter = fbGap > 0 && activeBorderConfig.scope === 'all' ? fbGap : 0;
+                        const cornerPxBase = resolveBorderCornerRadiusPx(ovW, ovH, activeBorderConfig);
+                        const cornerDisplayPx =
+                          fittedStageSize.width > 0 && ovW > 0
+                            ? cornerPxBase * (fittedStageSize.width / ovW)
+                            : 0;
                         const rects = useRendered
                           ? renderedOverlayState.rects
                           : currentPage.layoutMode === 'justified'
                             ? computeJustifiedSheetCellRects(
-                                ovW,
-                                ovH,
+                                Math.max(1, ovW - fbOuter * 2),
+                                Math.max(1, ovH - fbOuter * 2),
                                 currentPage.photos,
-                                0,
+                                fbGap,
                                 computePhotoAspectList(currentPage.photos)
+                              ).map((r) =>
+                                fbOuter > 0 ? { ...r, cx: r.cx + fbOuter, cy: r.cy + fbOuter } : r
                               )
                             : computeSheetCellRects(
                                 ovW,
                                 ovH,
                                 activeGridPreset,
-                                Boolean(currentPage.autoPackRows)
+                                Boolean(currentPage.autoPackRows),
+                                fbGap,
+                                fbOuter > 0
                               );
                         return rects.map((rect) => {
                           const cellPhoto = currentPage.photos[rect.idx];
@@ -4280,6 +4693,8 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                                 top: `${(rect.cy / ovH) * 100}%`,
                                 width: `${(rect.cellW / ovW) * 100}%`,
                                 height: `${(rect.cellH / ovH) * 100}%`,
+                                borderRadius:
+                                  cornerDisplayPx > 0 ? `${cornerDisplayPx.toFixed(1)}px` : undefined,
                               }}
                             className={`absolute group ${
                               isBeingDragged
@@ -4442,12 +4857,12 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                       data-testid="contact-sheet-no-cell-selected"
                       className="text-[11px] text-neutral-500 py-1"
                     >
-                      Wheel zooms sheet • Shift+Wheel zooms cell • Drag pans when zoomed
+                      Alt+Drag swaps cells (hover right sidebar slides) • Shift+Drag pans photo • Wheel zooms sheet
                     </span>
                   )}
                 </div>
 
-                {/* Floating Ghost Card During Shift + Drag Cell Swap */}
+                {/* Floating Ghost Card During Alt + Drag Cell Swap */}
                 {shiftDragState && (
                   <div
                     style={{
@@ -4463,10 +4878,10 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                     />
                     <div>
                       <div className="font-semibold text-emerald-300">
-                        Swapping: {shiftDragState.photo.displayFilename}
+                        Moving: {shiftDragState.photo.displayFilename}
                       </div>
                       <div className="text-[10px] text-neutral-400">
-                        Drop on any cell to swap
+                        Hover sidebar slide or drop on any cell
                       </div>
                     </div>
                   </div>
@@ -4558,7 +4973,9 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                         transform: `translate3d(0, ${idx * SLIDE_ROW_STRIDE}px, 0)`,
                       }}
                       className={`rounded-lg border p-1.5 flex items-center gap-2 transition-colors ${
-                        isCurrent
+                        shiftDragState && shiftDragState.hoveredSlideKey === pg.slideKey
+                          ? 'bg-emerald-500/15 border-emerald-400 ring-1 ring-emerald-400/50'
+                          : isCurrent
                           ? 'bg-amber-500/10 border-amber-400/70'
                           : isSelectedForExport
                           ? 'bg-[#0F1012]/80 border-neutral-800 hover:border-neutral-700'

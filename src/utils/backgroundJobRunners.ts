@@ -1,5 +1,6 @@
 import type {
   AspectRatioPreset,
+  ContactSheetBorderConfig,
   ContactSheetCellCrop,
   ContactSheetPage,
   ContactSheetWatermarkConfig,
@@ -603,6 +604,7 @@ export interface PersistentContactSheetBatchParams {
   showFilenameOnSheet: boolean;
   filenameStyle: FilenameOverlayStyle;
   watermark: ContactSheetWatermarkConfig;
+  borderConfig?: ContactSheetBorderConfig;
   saveInSubfolders: boolean;
   targetNativeDir: string;
   targetDirHandle: any;
@@ -639,6 +641,7 @@ export function startPersistentContactSheetJob(
     showFilenameOnSheet,
     filenameStyle,
     watermark,
+    borderConfig,
     saveInSubfolders,
     targetNativeDir,
     targetDirHandle,
@@ -747,7 +750,7 @@ export function startPersistentContactSheetJob(
         });
 
         const baseExportAspect =
-          page.layoutMode === 'justified' && page.photos.length > 0
+          page.layoutMode === 'justified' && !page.customAspect && page.photos.length > 0
             ? computeTightJustifiedAspectFromAspects(computePhotoAspectList(page.photos))
             : page.aspectPreset || globalAspectPreset;
         const exportDims = scalePresetToResolution(
@@ -771,7 +774,11 @@ export function startPersistentContactSheetJob(
           undefined,
           filenameStyle,
           undefined,
-          watermark
+          watermark,
+          undefined,
+          false,
+          false,
+          page.borderConfig || borderConfig
         );
 
         if (controller.signal.aborted) break;

@@ -26,7 +26,6 @@ import {
   FolderOpen,
   FolderPlus,
   Grid,
-  HelpCircle,
   Home,
   Layers,
   Maximize2,
@@ -158,6 +157,7 @@ import { HoldToTagHud } from './components/HoldToTagHud';
 import { QuickCreateTagModal } from './components/QuickCreateTagModal';
 import { ResizeHandle } from './components/ResizeHandle';
 import { ContactSheetModal } from './components/ContactSheetModal';
+import { TabHelpPopover } from './components/TabHelpPopover';
 import {
   ExportOrganizeCompletionInfo,
   ExportOrganizeView,
@@ -180,7 +180,6 @@ import {
 import { decodeFullRawSensorToBlob } from './utils/rawConverter';
 import { ContextMenu, ContextMenuItem, ContextMenuState } from './components/ContextMenu';
 import { ProjectSourcesModal } from './components/ProjectSourcesModal';
-import { ShortcutsModal } from './components/ShortcutsModal';
 import { StandaloneExeModal } from './components/StandaloneExeModal';
 import {
   applyDiskFolderMoveUpdates,
@@ -3323,6 +3322,25 @@ export default function App() {
 
       const { letter, digit, isHoldTrigger, isQuestionMark } = normalizeShortcutKey(e);
 
+      // Unified Quick Help & Guide shortcut (F1 or Shift+? outside text inputs, across all tabs)
+      if (
+        !inputFocused &&
+        !isHudSearchInput &&
+        !isSidebarAddTagInput &&
+        !exeBuilderOpen &&
+        !settingsOpen &&
+        !projectSourcesOpen &&
+        !subfolderPrompt &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'F1' || e.code === 'F1' || (isQuestionMark && e.shiftKey))
+      ) {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+        return;
+      }
+
       // Ctrl + Tab / Ctrl + Shift + Tab: Cycle between projects
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -3884,11 +3902,6 @@ export default function App() {
         ) {
           e.preventDefault();
           setGridCols((c) => clampGridColumns(c - 1));
-          return;
-        }
-        if (isQuestionMark && e.shiftKey) {
-          e.preventDefault();
-          setShortcutsOpen((o) => !o);
           return;
         }
         if (e.key === 'ArrowRight' || e.code === 'ArrowRight') {
@@ -6750,7 +6763,6 @@ export default function App() {
     if (!isDesktopApp) setExeBuilderOpen(true);
   }, [isDesktopApp]);
   const handleCloseExeBuilder = useCallback(() => setExeBuilderOpen(false), []);
-  const handleCloseShortcuts = useCallback(() => setShortcutsOpen(false), []);
   const handleCloseContextMenu = useCallback(() => setContextMenu(null), []);
   const handleRememberExportDirHandle = useCallback((handle: any) => {
     if (handle) {
@@ -9028,16 +9040,13 @@ export default function App() {
             <Settings className="w-3.5 h-3.5" />
           </button>
 
-          <button
-            type="button"
-            data-testid="open-shortcuts-btn"
-            aria-label="Keyboard Shortcuts"
-            title="Keyboard Shortcuts (?)"
-            onClick={() => setShortcutsOpen(true)}
-            className="h-7 w-7 rounded-md bg-neutral-900/70 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 hover:text-white inline-flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-          </button>
+          <TabHelpPopover
+            activeWorkspace={activeWorkspace}
+            open={shortcutsOpen}
+            onOpenChange={setShortcutsOpen}
+            language={studioSettings.helpLanguage === 'fa' ? 'fa' : 'en'}
+            onChangeLanguage={(lang) => handleUpdateSettings({ helpLanguage: lang })}
+          />
 
           {/* Native-style Desktop Window Controls */}
           <div
@@ -9950,12 +9959,6 @@ export default function App() {
         onRenameSource={handleRenameProjectSource}
         onResyncSource={handleResyncProjectSource}
         onRemoveSource={handleRemoveProjectSource}
-      />
-
-      {/* Keyboard Shortcuts Cheat-Sheet Modal (?) */}
-      <ShortcutsModal
-        open={shortcutsOpen}
-        onClose={handleCloseShortcuts}
       />
 
       {/* Standalone Windows .EXE Compiler Package (.ZIP) Modal — Web Preview Only */}

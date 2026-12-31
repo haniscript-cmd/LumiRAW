@@ -275,6 +275,21 @@ export interface ContactSheetWatermarkConfig {
   sizeScale: number;
 }
 
+export type ContactSheetBorderScope = 'cells' | 'all';
+
+export interface ContactSheetBorderConfig {
+  enabled: boolean;
+  /** Border thickness normalized to a 1080px short edge (1..48px). Scales proportionally across resolutions. */
+  thickness: number;
+  /** Border color hex string (e.g. '#000000', '#FFFFFF', or custom hex) */
+  color: string;
+  /** 'cells' = gaps between cells only; 'all' = between cells and outer sheet perimeter */
+  scope: ContactSheetBorderScope;
+  /** Cell corner radius normalized to a 1080px short edge (0..64px). Scales proportionally across resolutions. */
+  cornerRadius?: number;
+}
+
+
 export interface ExportResolutionStep {
   id: string;
   label: string;
@@ -314,10 +329,13 @@ export type ContactSheetLayoutMode = 'matrix' | 'smart' | 'justified';
 
 export interface ContactSheetSlideOverride {
   aspectPreset?: AspectRatioPreset;
+  /** True when user explicitly selected an aspect ratio (overrides auto-fit in Justified mode) */
+  customAspect?: boolean;
   gridPreset?: GridPreset;
   fitMode?: FitMode;
   layoutMode?: ContactSheetLayoutMode;
-  /** Custom ordered photo IDs on this slide (from Shift+Drag swap or per-slide × removal) */
+  borderConfig?: ContactSheetBorderConfig;
+  /** Custom ordered photo IDs on this slide (from Alt+Drag swap or per-slide × removal) */
   photoIds?: string[];
   /** When true, rows pack tightly so odd photo counts (like 5 or 7) have zero empty black slots */
   autoPackRows?: boolean;
@@ -333,9 +351,11 @@ export interface ContactSheetPage {
   photos: PhotoAsset[];
   outputFilename: string;
   aspectPreset?: AspectRatioPreset;
+  customAspect?: boolean;
   gridPreset?: GridPreset;
   fitMode?: FitMode;
   layoutMode?: ContactSheetLayoutMode;
+  borderConfig?: ContactSheetBorderConfig;
   autoPackRows?: boolean;
 }
 
@@ -602,6 +622,8 @@ export interface StudioSettings {
   promptNewProjectModal?: boolean;
   /** Default directory for auto-saving new .lumiraw project files (Electron) */
   defaultProjectsDir?: string;
+  /** Preferred language for contextual quick-help popovers ('en' | 'fa') */
+  helpLanguage?: HelpLanguage;
   /** Optional custom typography configuration (Beta) */
   fonts?: StudioFontSettings;
   /** Configured external photo editors (Photoshop, Lightroom) */
@@ -609,6 +631,8 @@ export interface StudioSettings {
   /** User-added custom external photo editors */
   customEditors?: CustomExternalEditor[];
 }
+
+export type HelpLanguage = 'en' | 'fa';
 
 export interface DiscoveredSubfolder {
   relativePath: string;

@@ -26,6 +26,7 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   promptSubfolderDiscovery: true,
   promptNewProjectModal: false,
   defaultProjectsDir: '',
+  helpLanguage: 'en',
   fonts: { ...DEFAULT_FONT_SETTINGS },
   externalEditors: {
     photoshop: { ...DEFAULT_EXTERNAL_EDITORS.photoshop },
@@ -78,6 +79,7 @@ export function loadStudioSettings(): StudioSettings {
     if (!parsed.lumiDefaultGridJustifiedMigratedV1 && merged.defaultGridDisplayMode === 'grid') {
       merged.defaultGridDisplayMode = 'justified';
     }
+    merged.helpLanguage = parsed.helpLanguage === 'fa' ? 'fa' : 'en';
     return merged;
   } catch {
     return {

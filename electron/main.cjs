@@ -197,8 +197,6 @@ function getSharp() {
   }
   return sharpInstance;
 }
-// Eagerly initialize when present so first RAW conversion pays zero load latency
-getSharp();
 
 /**
  * Physically rotates non-1 orientation RAW embedded JPEGs upright (EXIF Orientation = 1)
@@ -585,6 +583,9 @@ process.on('unhandledRejection', (reason) => {
   const entry = writeMainLog('error', 'error', 'Main process unhandledRejection', reason);
   flushSessionLogSync([`[CRASH] unhandledRejection: ${entry.detail || entry.message}`]);
 });
+
+// Eagerly initialize sharp after logger state and mainWindow are declared so startup never hits TDZ
+getSharp();
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0 && !value.includes('\0');
