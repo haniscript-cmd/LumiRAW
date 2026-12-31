@@ -185,3 +185,19 @@ test('isShiftActiveOrRecent honors held state, quick-tap release grace window, a
   assert.equal(isShiftActiveOrRecent(null, 5000 + SHIFT_GRACE_MS + 1), false);
   resetShiftTrackerForTest();
 });
+
+test('isShiftActiveOrRecent honors held state, quick-tap release grace window, and expiry', () => {
+  resetShiftTrackerForTest();
+  assert.equal(isShiftActiveOrRecent({ shiftKey: false }, 1000), false);
+  assert.equal(isShiftActiveOrRecent({ shiftKey: true }, 1000), true);
+  // Grace window persists right after Shift event
+  assert.equal(isShiftActiveOrRecent({ shiftKey: false }, 1000 + SHIFT_GRACE_MS - 10), true);
+  assert.equal(isShiftActiveOrRecent({ shiftKey: false }, 1000 + SHIFT_GRACE_MS + 1), false);
+
+  recordShiftKeyState(true, 2000);
+  assert.equal(isShiftActiveOrRecent(null, 5000), true); // still held
+  recordShiftKeyState(false, 5000);
+  assert.equal(isShiftActiveOrRecent(null, 5000 + SHIFT_GRACE_MS - 1), true);
+  assert.equal(isShiftActiveOrRecent(null, 5000 + SHIFT_GRACE_MS + 1), false);
+  resetShiftTrackerForTest();
+});
