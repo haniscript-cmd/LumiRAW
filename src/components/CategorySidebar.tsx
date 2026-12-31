@@ -59,6 +59,10 @@ import { ResizeHandle } from './ResizeHandle';
 import { TagAvatar } from './TagAvatar';
 import { FolderTreePanel } from './FolderTreePanel';
 import { SlidingIndicator } from './SlidingIndicator';
+import {
+  MarqueeSelectionBox,
+  useContainerMarqueeSelection,
+} from './MarqueeSelectionBox';
 
 export interface ProjectTagSource {
   id: string;
@@ -86,6 +90,7 @@ interface CategorySidebarProps {
   onToggleExcludeCategoryFilter?: (categoryId: string) => void;
   onClearCategoryFilter: () => void;
   onSelectAllCategories?: () => void;
+  onSetSelectedCategories?: (ids: string[]) => void;
   ratingFilter?: RatingFilter;
   onChangeRatingFilter?: (next: RatingFilter) => void;
   exifFacetFilter?: ExifFacetFilter;
@@ -177,6 +182,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
   onToggleExcludeCategoryFilter,
   onClearCategoryFilter,
   onSelectAllCategories,
+  onSetSelectedCategories,
   ratingFilter = null,
   onChangeRatingFilter,
   exifFacetFilter = null,
@@ -246,6 +252,28 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
 }) => {
   const [internalTopTab, setInternalTopTab] = useState<'catalog' | 'folders'>('catalog');
   const topTabListRef = useRef<HTMLDivElement>(null);
+  const categoriesListRef = useRef<HTMLDivElement>(null);
+  const categoryMarqueeBaseRef = useRef<string[]>([]);
+  const {
+    marqueeBox: categoryMarqueeBox,
+    onContainerMouseDown: onCategoryListMouseDown,
+  } = useContainerMarqueeSelection({
+    containerRef: categoriesListRef,
+    itemSelector: '[data-category-id]',
+    getItemId: (el) => el.getAttribute('data-category-id'),
+    enabled: Boolean(onSetSelectedCategories),
+    allowOnRows: false,
+    ignoreClosestSelector: 'button, input, textarea, select',
+    onApplySelection: (hits, additive) => {
+      if (!onSetSelectedCategories) return;
+      if (additive) {
+        const merged = new Set([...categoryMarqueeBaseRef.current, ...hits]);
+        onSetSelectedCategories(Array.from(merged));
+      } else {
+        onSetSelectedCategories(hits);
+      }
+    },
+  });
   const activeTopTab = controlledTopTab ?? internalTopTab;
   const setActiveTopTab = (next: 'catalog' | 'folders') => {
     setInternalTopTab(next);
@@ -1417,7 +1445,12 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
 
       {/* Scrollable Categories List */}
       <div
+        ref={categoriesListRef}
         data-testid="people-tags-list-area"
+        onMouseDown={(e) => {
+          categoryMarqueeBaseRef.current = selectedCategoryIds;
+          onCategoryListMouseDown(e);
+        }}
         onClick={(e) => {
           if (e.target === e.currentTarget && (selectedCategoryIds.length > 0 || excludedCategoryIds.length > 0)) {
             onClearCategoryFilter();
@@ -1448,8 +1481,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
             setDragOverIdx(null);
           }
         }}
-        className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1"
+        className="relative flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1"
       >
+        <MarqueeSelectionBox rect={categoryMarqueeBox} />
         {categories.length === 0 ? (
           <div
             data-testid="empty-categories-state"

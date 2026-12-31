@@ -690,14 +690,14 @@ export function startPersistentContactSheetJob(
       const existingNamesByFolder = new Map<string, Set<string>>();
       const offscreenCanvas = document.createElement('canvas');
 
-      await preloadContactSheetPageTiles(pages[0]);
+      await preloadContactSheetPageTiles(pages[0], true);
 
       for (let i = 0; i < pages.length; i++) {
         if (controller.signal.aborted) break;
         const page = pages[i];
         const nextPreload =
           i + 1 < pages.length
-            ? preloadContactSheetPageTiles(pages[i + 1])
+            ? preloadContactSheetPageTiles(pages[i + 1], true)
             : Promise.resolve();
 
         updateBackgroundJob(job.id, {
@@ -828,6 +828,10 @@ export function startPersistentContactSheetJob(
       }
 
       const cancelled = controller.signal.aborted;
+      const exportedSubfoldersList =
+        native?.fs?.writeFile && targetNativeDir
+          ? Array.from(createdSubfolders).map((sub) => joinNativePath(targetNativeDir, sub))
+          : Array.from(createdSubfolders);
       if (cancelled) {
         completeBackgroundJob(job.id, {
           status: 'cancelled',
@@ -835,6 +839,7 @@ export function startPersistentContactSheetJob(
           writtenCount: completed,
           savedPathLabel: savedLabel,
           savedFolderPath: savedFolder,
+          exportedSubfolders: exportedSubfoldersList,
           message: `Cancelled after ${completed} / ${pages.length} sheets`,
         });
         pushHoverNotification({
@@ -856,6 +861,7 @@ export function startPersistentContactSheetJob(
           savedToDisk,
           savedPathLabel: savedLabel,
           savedFolderPath: savedFolder,
+          exportedSubfolders: exportedSubfoldersList,
           outputDir: savedFolder,
           message: `Saved ${completed} sheet${completed === 1 ? '' : 's'}`,
         });

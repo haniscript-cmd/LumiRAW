@@ -102,6 +102,8 @@ contextBridge.exposeInMainWorld('lumiNative', Object.freeze({
   }),
   cache: Object.freeze({
     getSizeBytes: () => ipcRenderer.invoke('cache:getSizeBytes'),
+    getStats: () => ipcRenderer.invoke('cache:getStats'),
+    openFolder: () => ipcRenderer.invoke('cache:openFolder'),
     clear: () => ipcRenderer.invoke('cache:clear'),
   }),
   updater: Object.freeze({

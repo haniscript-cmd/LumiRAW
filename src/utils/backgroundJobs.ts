@@ -23,6 +23,7 @@ export interface BackgroundJob {
   savedToDisk?: boolean;
   savedPathLabel?: string;
   savedFolderPath?: string;
+  exportedSubfolders?: string[];
   outputDir?: string;
   targetWorkspace?: JobTargetWorkspace;
   targetProjectId?: string;
@@ -219,6 +220,7 @@ export function updateBackgroundJob(
       | 'savedToDisk'
       | 'savedPathLabel'
       | 'savedFolderPath'
+      | 'exportedSubfolders'
       | 'outputDir'
       | 'message'
     >

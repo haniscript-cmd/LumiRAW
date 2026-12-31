@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FolderOpen, Image as ImageIcon, Search, Tag, X } from 'lucide-react';
+import { ClipboardPaste, FolderOpen, Image as ImageIcon, Search, Tag, X } from 'lucide-react';
 import { GlobalSearchFilter, StudioProject } from '../types/studio';
 import { computeGlobalSearchResults } from '../utils/workspaceEnhancements';
 
@@ -69,11 +69,26 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = React.memo(
       };
     }, [open]);
 
+    const handlePasteFromClipboard = async () => {
+      try {
+        if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') return;
+        const text = await navigator.clipboard.readText();
+        if (!text) return;
+        const cleaned = text.replace(/\r?\n/g, ' ').trim();
+        if (!cleaned) return;
+        setQuery(cleaned);
+        setOpen(true);
+        inputRef?.current?.focus();
+      } catch {
+        // Clipboard permission unavailable
+      }
+    };
+
     const showDropdown = open && query.trim().length > 0;
 
     return (
       <div ref={wrapperRef} className="relative min-w-0 w-full app-no-drag">
-        <div className="relative w-full min-w-[96px]">
+        <div className="group relative w-full min-w-[96px]">
           <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             ref={inputRef}
@@ -89,9 +104,21 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = React.memo(
             title="Search across all open projects (Ctrl+K, Ctrl+Shift+F, or /)"
             aria-label="Global search across all open projects"
             className={`w-full h-7 pl-8 ${
-              query ? 'pr-6' : 'pr-2.5'
+              query ? 'pr-11' : 'pr-7'
             } text-[11px] bg-[#0F1012] border border-neutral-800 focus:border-amber-500/70 rounded-md text-neutral-200 placeholder-neutral-500 focus:outline-none transition-colors`}
           />
+          <button
+            type="button"
+            data-testid="global-search-paste-btn"
+            aria-label="Paste into global search"
+            title="Paste from clipboard"
+            onClick={() => void handlePasteFromClipboard()}
+            className={`absolute ${
+              query ? 'right-6' : 'right-1.5'
+            } top-1/2 -translate-y-1/2 p-0.5 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer`}
+          >
+            <ClipboardPaste className="w-3 h-3" />
+          </button>
           {query && (
             <button
               type="button"
@@ -102,7 +129,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = React.memo(
                 setOpen(false);
                 inputRef?.current?.focus();
               }}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-neutral-400 hover:text-white hover:bg-neutral-800"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 cursor-pointer"
             >
               <X className="w-3 h-3" />
             </button>

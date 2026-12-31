@@ -173,9 +173,9 @@ describe('Phase 6 theme accent & RAW worker pool sizing', () => {
         createdAt: Date.now(),
       },
     ];
-    assert.equal(getActiveThemeAccentHex('custom-coral', custom), '#FF6B6B');
+    assert.equal(getActiveThemeAccentHex('custom-coral', custom), '#4ECDC4');
     const presetHex = getActiveThemeAccentHex('dark-lime', []);
-    assert.match(presetHex, /^#[0-9A-F]{6}$/);
+    assert.equal(presetHex, '#94BA46');
   });
 
   it('bounds optimal RAW worker count to [2, 4]', () => {

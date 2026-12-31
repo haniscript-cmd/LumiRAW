@@ -17,6 +17,10 @@ import {
   orientationTagToDegrees,
   readJpegExifOrientationTag,
 } from './imageBaking';
+import {
+  buildLumiFullResUrl,
+  resolvePhotoDiskPath,
+} from './nativeBridge';
 
 type DrawableSource = HTMLCanvasElement | HTMLImageElement;
 
@@ -54,12 +58,15 @@ export function buildSlideCompositeThumbKey(
 ): string {
   const cols = Math.max(1, Math.min(4, grid.cols));
   const rows = Math.max(1, Math.min(4, grid.rows));
-  const maxSlots = cols * rows;
+  const isJustified = page.layoutMode === 'justified';
+  const maxSlots = isJustified ? Math.max(1, page.photos.length) : cols * rows;
   const parts = page.photos
     .slice(0, maxSlots)
     .map((p) => `${p.id}:${((p.rotation || 0) % 360 + 360) % 360}`);
-  const modeTag = page.layoutMode === 'justified' ? 'J' : page.layoutMode === 'smart' ? 'S' : 'M';
-  return `${modeTag}:${cols}x${rows}|${parts.join(',')}`;
+  const modeTag = isJustified ? 'J' : page.layoutMode === 'smart' ? 'S' : 'M';
+  const aw = page.aspectPreset?.width || 0;
+  const ah = page.aspectPreset?.height || 0;
+  return `${modeTag}:${aw}x${ah}:${cols}x${rows}|${parts.join(',')}`;
 }
 
 export function getCachedSlideCompositeThumb(key: string): string | null {
@@ -97,12 +104,23 @@ export function renderSlideCompositeThumb(
       activeSlideThumbWorkers++;
       try {
         const size = 88;
-        const cols = Math.max(1, Math.min(4, grid.cols));
-        const rows = Math.max(1, Math.min(4, grid.rows));
-        const maxSlots = cols * rows;
-        const gap = 1;
-        const cellW = (size - gap * (cols - 1)) / cols;
-        const cellH = (size - gap * (rows - 1)) / rows;
+        const isJustified = page.layoutMode === 'justified';
+        const aw = page.aspectPreset?.width || size;
+        const ah = page.aspectPreset?.height || size;
+        const slideRatio = ah > 0 ? Math.max(0.4, Math.min(2.5, aw / ah)) : 1;
+
+        // Fit the slide's true aspect ratio cleanly inside the 88x88 miniature preview box
+        let innerW = size;
+        let innerH = size;
+        if (slideRatio >= 1) {
+          innerW = size;
+          innerH = Math.max(24, Math.round(size / slideRatio));
+        } else {
+          innerH = size;
+          innerW = Math.max(24, Math.round(size * slideRatio));
+        }
+        const ox = Math.round((size - innerW) / 2);
+        const oy = Math.round((size - innerH) / 2);
 
         const canvas = document.createElement('canvas');
         canvas.width = size;
@@ -114,28 +132,29 @@ export function renderSlideCompositeThumb(
         }
         ctx.fillStyle = '#07080A';
         ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#111317';
+        ctx.fillRect(ox, oy, innerW, innerH);
 
-        const slice = page.photos.slice(0, maxSlots);
-        for (let i = 0; i < maxSlots; i++) {
-          const col = i % cols;
-          const row = Math.floor(i / cols);
-          const dx = col * (cellW + gap);
-          const dy = row * (cellH + gap);
-          const photo = slice[i];
+        const drawMiniPhoto = async (
+          photo: PhotoAsset | undefined,
+          dx: number,
+          dy: number,
+          cellW: number,
+          cellH: number,
+          useContain: boolean
+        ) => {
           if (!photo) {
             ctx.fillStyle = '#181A1F';
             ctx.fillRect(dx, dy, cellW, cellH);
-            continue;
+            return;
           }
-
-          // Always prefer lightweight thumbnail blob/URL for 20-44px miniature cells!
           let drawn = false;
           const miniBlob = photo.thumbBlob;
           if (miniBlob && typeof createImageBitmap === 'function') {
             try {
               const decoded = await decodeBlobWithUprightOrientation(miniBlob, photo, true);
               const rot = ((photo.rotation || 0) % 360 + 360) % 360;
-              drawCoverMiniCell(
+              drawMiniCell(
                 ctx,
                 decoded.bitmap,
                 decoded.bitmap.width,
@@ -145,6 +164,7 @@ export function renderSlideCompositeThumb(
                 cellW,
                 cellH,
                 rot,
+                useContain,
                 decoded.transform
               );
               decoded.bitmap.close();
@@ -160,7 +180,7 @@ export function renderSlideCompositeThumb(
               try {
                 const img = await loadImageElement(src);
                 const rot = ((photo.rotation || 0) % 360 + 360) % 360;
-                drawCoverMiniCell(
+                drawMiniCell(
                   ctx,
                   img,
                   img.naturalWidth || img.width,
@@ -169,7 +189,8 @@ export function renderSlideCompositeThumb(
                   dy,
                   cellW,
                   cellH,
-                  rot
+                  rot,
+                  useContain
                 );
                 drawn = true;
               } catch {
@@ -182,9 +203,39 @@ export function renderSlideCompositeThumb(
             ctx.fillStyle = '#20232A';
             ctx.fillRect(dx, dy, cellW, cellH);
           }
+        };
+
+        if (isJustified && page.photos.length > 0) {
+          const rects = computeJustifiedSheetCellRects(innerW, innerH, page.photos, 1);
+          for (const rect of rects) {
+            const photo = page.photos[rect.idx];
+            await drawMiniPhoto(
+              photo,
+              ox + rect.cx,
+              oy + rect.cy,
+              rect.cellW,
+              rect.cellH,
+              true
+            );
+          }
+        } else {
+          const cols = Math.max(1, Math.min(4, grid.cols));
+          const rows = Math.max(1, Math.min(4, grid.rows));
+          const maxSlots = cols * rows;
+          const gap = 1;
+          const cellW = (innerW - gap * (cols - 1)) / cols;
+          const cellH = (innerH - gap * (rows - 1)) / rows;
+          const slice = page.photos.slice(0, maxSlots);
+          for (let i = 0; i < maxSlots; i++) {
+            const col = i % cols;
+            const row = Math.floor(i / cols);
+            const dx = ox + col * (cellW + gap);
+            const dy = oy + row * (cellH + gap);
+            await drawMiniPhoto(slice[i], dx, dy, cellW, cellH, false);
+          }
         }
 
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.76);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
         canvas.width = 0;
         canvas.height = 0;
         putSlideThumbInCache(cacheKey, dataUrl);
@@ -206,7 +257,7 @@ export function renderSlideCompositeThumb(
   return jobPromise;
 }
 
-function drawCoverMiniCell(
+function drawMiniCell(
   ctx: CanvasRenderingContext2D,
   source: ImageBitmap | HTMLImageElement,
   sw: number,
@@ -216,6 +267,7 @@ function drawCoverMiniCell(
   dw: number,
   dh: number,
   rot: number,
+  useContain = false,
   exifTransform?: ExifOrientationTransform
 ) {
   if (sw <= 0 || sh <= 0) return;
@@ -225,7 +277,9 @@ function drawCoverMiniCell(
   const afterExifH = exifSwap ? sw : sh;
   const effW = rotSwap ? afterExifH : afterExifW;
   const effH = rotSwap ? afterExifW : afterExifH;
-  const scale = Math.max(dw / effW, dh / effH);
+  const scale = useContain
+    ? Math.min(dw / effW, dh / effH)
+    : Math.max(dw / effW, dh / effH);
   const drawW = sw * scale;
   const drawH = sh * scale;
 
@@ -603,24 +657,58 @@ async function fetchBlobFromUrl(url: string): Promise<Blob | null> {
   }
 }
 
+export function resolveExportFullResUrl(photo: PhotoAsset): string {
+  const existing = (photo.fullResUrl || '').trim();
+  const isThumbOnly =
+    existing.length > 0 &&
+    (existing === photo.thumbnailUrl || existing.includes('lumi-media://local/thumb'));
+  if (existing && !isThumbOnly) {
+    return existing;
+  }
+  // In Electron, build a true full-res URL from disk paths so restored RAW/JPG sessions
+  // never upscale tiny embedded thumbnails into 4K/8K contact sheet exports.
+  const diskPath = resolvePhotoDiskPath(photo, 'jpg') || resolvePhotoDiskPath(photo, 'any');
+  if (diskPath) {
+    const nativeFullUrl = buildLumiFullResUrl(diskPath);
+    if (nativeFullUrl) return nativeFullUrl;
+  }
+  return existing || '';
+}
+
 async function decodePhotoAtTargetResolution(
   photo: PhotoAsset,
   maxDim: number,
   preferThumbnail = false
 ): Promise<DrawableSource | null> {
   // For interactive previews, prefer lightweight thumbBlob/thumbnailUrl for instant opens & zero lag.
-  // For final exports (preferThumbnail === false), prefer full-res blob/file, then distinct fullResUrl
-  // (fetched as Blob so EXIF orientation is decoded deterministically), then thumbBlob fallback.
+  // For final exports (preferThumbnail === false), prefer full-res blob/file, then handle file,
+  // then true full-res URL (including Electron lumi-media://local/fullres or /media), and only
+  // fall back to thumbBlob as a last resort.
   let blob: Blob | undefined = preferThumbnail
     ? photo.thumbBlob || photo.fullBlob || photo.jpgFile
     : photo.fullBlob || photo.jpgFile;
   let isBakedThumb = Boolean(blob && blob === photo.thumbBlob);
 
-  if (!preferThumbnail && !blob && photo.fullResUrl && photo.fullResUrl !== photo.thumbnailUrl) {
-    const fetchedFull = await fetchBlobFromUrl(photo.fullResUrl);
-    if (fetchedFull) {
-      blob = fetchedFull;
-      isBakedThumb = false;
+  if (!preferThumbnail && !blob && photo.jpgHandle && typeof photo.jpgHandle.getFile === 'function') {
+    try {
+      const file: File = await photo.jpgHandle.getFile();
+      if (file && file.size > 0) {
+        blob = file;
+        isBakedThumb = false;
+      }
+    } catch {
+      // Continue to URL resolution
+    }
+  }
+
+  if (!preferThumbnail && !blob) {
+    const exportUrl = resolveExportFullResUrl(photo);
+    if (exportUrl && exportUrl !== photo.thumbnailUrl) {
+      const fetchedFull = await fetchBlobFromUrl(exportUrl);
+      if (fetchedFull) {
+        blob = fetchedFull;
+        isBakedThumb = false;
+      }
     }
   }
 
@@ -786,7 +874,7 @@ export async function loadSheetCellTile(
 ): Promise<DrawableSource | null> {
   if (forExport) {
     try {
-      const hiRes = await decodePhotoAtTargetResolution(photo, EXPORT_TILE_MAX_DIM);
+      const hiRes = await decodePhotoAtTargetResolution(photo, EXPORT_TILE_MAX_DIM, false);
       if (hiRes) return hiRes;
     } catch {
       // Fallback to cached preview tile if needed

@@ -31,6 +31,7 @@ import {
   applySmartGridGlobal,
   applyJustifiedSingleSlide,
   applyJustifiedGlobal,
+  computeOptimalJustifiedAspectPreset,
   extractSelectedCellsToSmartSlide,
   findOptimalSmartLayoutForPhotos,
   reorderCategories,
@@ -1321,4 +1322,109 @@ test('applyJustifiedGlobal and applyJustifiedSingleSlide enforce [minCells, maxC
     assert.ok(r.cx + r.cellW <= 1601 && r.cy + r.cellH <= 1001);
     assert.ok(r.cellW > 0 && r.cellH > 0);
   }
+});
+
+test('computeOptimalJustifiedAspectPreset fits landscape and portrait batches tightly without black bars', () => {
+  const mkPhoto = (id: string, w: number, h: number) =>
+    ({
+      id,
+      basename: id,
+      displayFilename: `${id}.JPG`,
+      format: 'JPG' as const,
+      categoryIds: [],
+      rating: 0,
+      rejected: false,
+      rotation: 0,
+      thumbnailUrl: '',
+      fullResUrl: '',
+      exif: { dimensions: `${w} × ${h}` },
+      fileSize: 1,
+      lastModified: 1,
+    }) as any;
+
+  // 6 landscape 3:2 photos pack symmetrically into 3 rows x 2 cols -> 1:1 (2700x2700, zero black bars!)
+  const landscapes6 = Array.from({ length: 6 }, (_, i) => mkPhoto(`L${i}`, 6000, 4000));
+  const landPreset6 = computeOptimalJustifiedAspectPreset(landscapes6);
+  assert.equal(landPreset6.width, landPreset6.height);
+  assert.equal(landPreset6.width % 2, 0);
+  assert.equal(landPreset6.height % 2, 0);
+
+  // 4 landscape 3:2 photos pack symmetrically into 2 rows x 2 cols -> 3:2 landscape (2700x1800)
+  const landscapes4 = Array.from({ length: 4 }, (_, i) => mkPhoto(`L4_${i}`, 6000, 4000));
+  const landPreset4 = computeOptimalJustifiedAspectPreset(landscapes4);
+  assert.ok(
+    landPreset4.width > landPreset4.height,
+    `Expected landscape aspect preset, got ${landPreset4.width}x${landPreset4.height}`
+  );
+
+  // 4 portrait 2:3 photos pack symmetrically into 2 rows x 2 cols -> 2:3 portrait (1800x2700)
+  const portraits4 = Array.from({ length: 4 }, (_, i) => mkPhoto(`P${i}`, 4000, 6000));
+  const portPreset4 = computeOptimalJustifiedAspectPreset(portraits4);
+  assert.ok(
+    portPreset4.height > portPreset4.width,
+    `Expected portrait aspect preset, got ${portPreset4.width}x${portPreset4.height}`
+  );
+});
+
+test('buildSlideCompositeThumbKey updates when layoutMode or aspectPreset changes and resolveExportFullResUrl ignores thumb-only URLs', async () => {
+  const { buildSlideCompositeThumbKey, resolveExportFullResUrl } = await import(
+    './contactSheetRenderer'
+  );
+  const photo = {
+    id: 'p1',
+    basename: 'DSC_0001',
+    displayFilename: 'DSC_0001.NEF',
+    format: 'RAW' as const,
+    categoryIds: [],
+    rating: 0,
+    rejected: false,
+    rotation: 0,
+    thumbnailUrl: 'lumi-media://local/thumb?path=C%3A%2FDSC_0001.NEF',
+    fullResUrl: 'lumi-media://local/thumb?path=C%3A%2FDSC_0001.NEF',
+    fileSize: 1,
+    lastModified: 1,
+  } as any;
+  const grid = { id: 'custom' as const, label: '3x2', cols: 3, rows: 2, perSheet: 6 };
+  const basePage = {
+    slideKey: 'all_sheet_1',
+    categoryId: 'all',
+    categoryName: 'All',
+    categoryColor: '#94BA46',
+    pageNumber: 1,
+    totalPages: 1,
+    photos: [photo],
+    outputFilename: 'Sheet_01.jpg',
+    layoutMode: 'justified' as const,
+    aspectPreset: {
+      id: 'custom' as const,
+      label: 'Justified',
+      subtitle: 'Auto-fit rows',
+      width: 2700,
+      height: 1800,
+    },
+  };
+  const keyA = buildSlideCompositeThumbKey(basePage, grid);
+  const keyB = buildSlideCompositeThumbKey(
+    {
+      ...basePage,
+      aspectPreset: {
+        id: 'custom' as const,
+        label: 'Justified',
+        subtitle: 'Auto-fit rows',
+        width: 1800,
+        height: 2700,
+      },
+    },
+    grid
+  );
+  assert.notEqual(keyA, keyB);
+
+  const distinctFullPhoto = {
+    ...photo,
+    fullResUrl: 'lumi-media://local/fullres?path=C%3A%2FDSC_0001.NEF',
+  };
+  assert.equal(
+    resolveExportFullResUrl(distinctFullPhoto),
+    'lumi-media://local/fullres?path=C%3A%2FDSC_0001.NEF'
+  );
 });

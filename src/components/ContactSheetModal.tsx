@@ -105,6 +105,10 @@ import {
 } from '../utils/backgroundJobs';
 import { startPersistentContactSheetJob } from '../utils/backgroundJobRunners';
 import { SlidingIndicator } from './SlidingIndicator';
+import {
+  MarqueeSelectionBox,
+  useContainerMarqueeSelection,
+} from './MarqueeSelectionBox';
 
 const WATERMARK_STORAGE_KEY = 'lumiraw_contact_sheet_watermark_v1';
 
@@ -512,6 +516,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
             relevantSheetJob.outputDir ||
             'Contact Sheets',
           savedFolderPath: relevantSheetJob.savedFolderPath || relevantSheetJob.outputDir,
+          exportedSubfolders: relevantSheetJob.exportedSubfolders || [],
           done: relevantSheetJob.status !== 'running',
         }
       : null;
@@ -525,6 +530,26 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const stageViewportRef = useRef<HTMLDivElement>(null);
   const slideStripRef = useRef<HTMLDivElement>(null);
+  const slideMarqueeBaseRef = useRef<Set<string>>(new Set());
+  const {
+    marqueeBox: slideMarqueeBox,
+    onContainerMouseDown: onSlideStripMouseDown,
+  } = useContainerMarqueeSelection({
+    containerRef: slideStripRef,
+    itemSelector: '[data-slide-key]',
+    getItemId: (el) => el.getAttribute('data-slide-key'),
+    allowOnRows: true,
+    ignoreClosestSelector: '[role="checkbox"], input, textarea, select',
+    onApplySelection: (hits, additive) => {
+      if (additive) {
+        const next = new Set(slideMarqueeBaseRef.current);
+        for (const id of hits) next.add(id);
+        setSelectedSlideKeys(next);
+      } else {
+        setSelectedSlideKeys(new Set(hits));
+      }
+    },
+  });
   const [slideStripScrollTop, setSlideStripScrollTop] = useState(0);
   const [slideStripHeight, setSlideStripHeight] = useState(640);
   const lastEdgeAutoSlideTimeRef = useRef<number>(0);
@@ -3871,6 +3896,37 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                         </span>
                       </div>
                     )}
+                    {exportProgress.savedToDisk &&
+                      exportProgress.exportedSubfolders &&
+                      exportProgress.exportedSubfolders.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {exportProgress.exportedSubfolders.slice(0, 6).map((subPath) => {
+                            const name =
+                              subPath.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || subPath;
+                            return (
+                              <div
+                                key={subPath}
+                                draggable={isElectronEnvironment()}
+                                title={
+                                  isElectronEnvironment()
+                                    ? `Drag "${name}" directly into Telegram, Explorer, or another app`
+                                    : name
+                                }
+                                onDragStart={(e) => {
+                                  if (tryStartElectronNativeDrag([subPath])) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                  }
+                                }}
+                                className="max-w-full px-2 py-0.5 rounded-md border border-dashed border-[var(--st-accent)]/60 bg-[var(--st-accent)]/10 hover:bg-[var(--st-accent)]/20 text-[10px] font-medium text-[var(--st-text-primary)] flex items-center gap-1 cursor-grab active:cursor-grabbing select-none"
+                              >
+                                <FolderOpen className="w-2.5 h-2.5 text-[var(--st-accent)] shrink-0" />
+                                <span className="truncate">{name}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                   </div>
                 )}
                 {nativeOpenNotice && (
@@ -4305,9 +4361,14 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
             <div
               ref={slideStripRef}
               data-testid="contact-sheet-slide-strip"
+              onMouseDown={(e) => {
+                slideMarqueeBaseRef.current = new Set(selectedSlideKeys);
+                onSlideStripMouseDown(e);
+              }}
               onScroll={(e) => setSlideStripScrollTop(e.currentTarget.scrollTop)}
-              className="flex-1 min-h-0 overflow-y-auto p-2"
+              className="relative flex-1 min-h-0 overflow-y-auto p-2"
             >
+              <MarqueeSelectionBox rect={slideMarqueeBox} />
               {(() => {
                 const totalHeight =
                   pages.length > 0 ? pages.length * SLIDE_ROW_STRIDE - SLIDE_ROW_GAP : 0;
@@ -4330,6 +4391,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                   visibleSlice.push(
                     <div
                       key={`${pg.slideKey}_${idx}`}
+                      data-slide-key={pg.slideKey}
                       onContextMenu={(e) => handleSlideContextMenu(e, pg, idx)}
                       style={{
                         position: 'absolute',
@@ -4465,15 +4527,46 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
 
           <div className="flex items-center gap-2 shrink-0">
             {exportProgress?.done && (
-              <button
-                type="button"
-                data-testid="contact-sheet-footer-open-folder-btn"
-                onClick={handleOpenContactSheetOutputFolder}
-                className="h-8 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-                <span>Open Folder</span>
-              </button>
+              <>
+                {exportProgress.savedToDisk && (
+                  <div
+                    data-testid="contact-sheet-footer-draggable-chip"
+                    draggable={isElectronEnvironment()}
+                    title={
+                      isElectronEnvironment()
+                        ? 'Drag exported sheets folder directly into Telegram, Explorer, or another app'
+                        : 'Native drag-out is available in the desktop app'
+                    }
+                    onDragStart={(e) => {
+                      const target =
+                        exportProgress.savedFolderPath ||
+                        exportProgress.savedPathLabel.replace(/\/+$/, '');
+                      if (target && tryStartElectronNativeDrag([target])) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }
+                    }}
+                    className="h-8 max-w-[200px] px-2.5 rounded-md border border-dashed border-[var(--st-accent)]/60 bg-[var(--st-accent)]/10 hover:bg-[var(--st-accent)]/20 text-[var(--st-text-primary)] text-[11px] font-medium hidden sm:flex items-center gap-1.5 cursor-grab active:cursor-grabbing select-none transition-colors"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5 text-[var(--st-accent)] shrink-0" />
+                    <span className="truncate">
+                      {(exportProgress.savedFolderPath || exportProgress.savedPathLabel || 'Sheets')
+                        .replace(/[\\/]+$/, '')
+                        .split(/[\\/]/)
+                        .pop() || 'Sheets'}
+                    </span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  data-testid="contact-sheet-footer-open-folder-btn"
+                  onClick={handleOpenContactSheetOutputFolder}
+                  className="h-8 px-3 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  <span>Open Folder</span>
+                </button>
+              </>
             )}
             {!embedded && (
               <button

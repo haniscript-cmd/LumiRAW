@@ -2675,9 +2675,135 @@ export function partitionPhotosForJustifiedBounds(
 }
 
 /**
+ * Computes an AspectRatioPreset that tightly wraps the balanced no-crop Justified rows
+ * for a set of photos so zero large empty black bars remain above/below or on the sides.
+ */
+export function computeOptimalJustifiedAspectPreset(
+  photos: PhotoAsset[],
+  baseLongEdge = 2700,
+  minRatio = 0.5,
+  maxRatio = 2.2
+): AspectRatioPreset {
+  const n = photos.length;
+  if (n === 0) {
+    return {
+      id: 'custom',
+      label: 'Justified',
+      subtitle: 'Auto-fit',
+      width: 2160,
+      height: 2700,
+    };
+  }
+
+  const aspects: number[] = photos.map((photo) => {
+    const info = getPhotoOrientationInfo(photo);
+    const ratio = info?.ratio;
+    if (ratio && Number.isFinite(ratio) && ratio > 0) {
+      return Math.max(0.35, Math.min(3.0, ratio));
+    }
+    return info?.orientation === 'portrait' ? 2 / 3 : info?.orientation === 'square' ? 1 : 3 / 2;
+  });
+
+  const prefix: number[] = [0];
+  for (let i = 0; i < n; i++) prefix.push(prefix[i] + aspects[i]);
+  const totalAspect = prefix[n];
+  const maxRows = Math.min(n, 4);
+
+  const partitionIntoRows = (rowCount: number): number[][] => {
+    if (rowCount <= 1) return [Array.from({ length: n }, (_, i) => i)];
+    if (rowCount >= n) return Array.from({ length: n }, (_, i) => [i]);
+    const targetSum = totalAspect / rowCount;
+    const dp: number[][] = Array.from({ length: rowCount + 1 }, () =>
+      new Array(n + 1).fill(Infinity)
+    );
+    const split: number[][] = Array.from({ length: rowCount + 1 }, () =>
+      new Array(n + 1).fill(0)
+    );
+    dp[0][0] = 0;
+    for (let r = 1; r <= rowCount; r++) {
+      for (let i = r; i <= n - (rowCount - r); i++) {
+        for (let k = r - 1; k < i; k++) {
+          const sum = prefix[i] - prefix[k];
+          const diff = sum - targetSum;
+          const cost = dp[r - 1][k] + diff * diff;
+          if (cost < dp[r][i]) {
+            dp[r][i] = cost;
+            split[r][i] = k;
+          }
+        }
+      }
+    }
+    const rows: number[][] = [];
+    let end = n;
+    for (let r = rowCount; r >= 1; r--) {
+      const start = split[r][end];
+      const row: number[] = [];
+      for (let idx = start; idx < end; idx++) row.push(idx);
+      rows.unshift(row);
+      end = start;
+    }
+    return rows;
+  };
+
+  // Pick the row count whose resulting collage aspect ratio is most balanced (closest to ~1.0–1.25 / 4:5–5:4)
+  // while keeping rows even so every photo fills the sheet cleanly with zero empty bands.
+  let bestAspect = totalAspect;
+  let bestScore = Infinity;
+
+  for (let rCount = 1; rCount <= maxRows; rCount++) {
+    const rows = partitionIntoRows(rCount);
+    const normHeight = rows.reduce((sum, row) => {
+      const rowAspect = row.reduce((acc, idx) => acc + aspects[idx], 0);
+      return sum + 1 / Math.max(0.01, rowAspect);
+    }, 0);
+    const naturalRatio = 1 / Math.max(0.01, normHeight);
+    if (naturalRatio < minRatio * 0.8 || naturalRatio > maxRatio * 1.25) continue;
+
+    // Slight penalty for extreme row count imbalance or overly wide/tall ratio
+    const rowSums = rows.map((row) => row.reduce((acc, idx) => acc + aspects[idx], 0));
+    const avgSum = totalAspect / rCount;
+    const balanceVar =
+      rowSums.reduce((acc, s) => acc + Math.abs(s - avgSum) / Math.max(0.1, avgSum), 0) / rCount;
+    const targetLog = Math.log(1.0); // Neutral square ideal so landscape slides become landscape & portrait become portrait
+    const ratioDist = Math.abs(Math.log(naturalRatio) - targetLog);
+    const singleRowPenalty = n >= 4 && rCount === 1 ? 0.85 : 0;
+    const score = ratioDist + balanceVar * 0.45 + singleRowPenalty;
+
+    if (score < bestScore) {
+      bestScore = score;
+      bestAspect = naturalRatio;
+    }
+  }
+
+  const clampedRatio = Math.max(minRatio, Math.min(maxRatio, bestAspect));
+  const safeLong = Math.max(800, Math.round(baseLongEdge));
+  const toEven = (v: number) => Math.max(2, Math.round(v / 2) * 2);
+
+  let width: number;
+  let height: number;
+  if (clampedRatio >= 1) {
+    width = toEven(safeLong);
+    height = toEven(safeLong / clampedRatio);
+  } else {
+    height = toEven(safeLong);
+    width = toEven(safeLong * clampedRatio);
+  }
+
+  const labelRatio = clampedRatio >= 1 ? `${clampedRatio.toFixed(2)}:1` : `1:${(1 / clampedRatio).toFixed(2)}`;
+  return {
+    id: 'custom',
+    label: `Justified (${labelRatio})`,
+    subtitle: 'Auto-fit rows',
+    width,
+    height,
+  };
+}
+
+/**
  * Applies Lightroom-style no-crop Justified layout to a single slide while strictly enforcing [minPerSlide, maxPerSlide].
  * - Excess photos above maxPerSlide spill to the next/new slide (chunked at maxPerSlide).
  * - If fewer than minPerSlide photos are on the slide, pulls from adjacent slides when available.
+ * - Automatically fits each Justified slide's aspectPreset to eliminate empty black bands.
  */
 export function applyJustifiedSingleSlide(
   targetSlide: ContactSheetPage,
@@ -2694,10 +2820,12 @@ export function applyJustifiedSingleSlide(
   const targetIdx = catPages.findIndex((pg) => pg.slideKey === targetSlide.slideKey);
 
   if (targetIdx === -1) {
+    const fittedAspect = computeOptimalJustifiedAspectPreset(targetSlide.photos);
     nextOverrides[targetSlide.slideKey] = {
       ...nextOverrides[targetSlide.slideKey],
       layoutMode: 'justified',
       fitMode: 'contain',
+      aspectPreset: fittedAspect,
       autoPackRows: false,
       gridPreset: buildJustifiedGridPresetForCount(Math.min(safeMax, Math.max(1, targetSlide.photos.length))),
     };
@@ -2769,7 +2897,9 @@ export function applyJustifiedSingleSlide(
         nextOverrides[slideKey] = {
           ...(chunkIdx === 0 ? prevOv : undefined),
           photoIds: chunk.map((p) => p.id),
-          aspectPreset: prevOv?.aspectPreset || catPages[i]?.aspectPreset,
+          aspectPreset: keepJustified
+            ? computeOptimalJustifiedAspectPreset(chunk)
+            : prevOv?.aspectPreset || catPages[i]?.aspectPreset,
           gridPreset: keepJustified
             ? buildJustifiedGridPresetForCount(chunk.length)
             : prevOv?.gridPreset || catPages[i]?.gridPreset || buildJustifiedGridPresetForCount(chunk.length),
@@ -2797,7 +2927,8 @@ export function applyJustifiedSingleSlide(
 
 /**
  * Applies Lightroom-style no-crop Justified layout globally to all slides in every category,
- * strictly enforcing [minPerSlide, maxPerSlide] cells per slide.
+ * strictly enforcing [minPerSlide, maxPerSlide] cells per slide and fitting each slide's
+ * aspect ratio to its balanced justified rows so no large black bars remain.
  */
 export function applyJustifiedGlobal(
   allPages: ContactSheetPage[],
@@ -2831,6 +2962,7 @@ export function applyJustifiedGlobal(
       const slideKey = `${catId}_sheet_${idx + 1}`;
       nextOverrides[slideKey] = {
         photoIds: slice.map((p) => p.id),
+        aspectPreset: computeOptimalJustifiedAspectPreset(slice),
         gridPreset: buildJustifiedGridPresetForCount(slice.length),
         autoPackRows: false,
         fitMode: 'contain',

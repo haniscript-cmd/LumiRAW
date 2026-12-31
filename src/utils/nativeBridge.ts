@@ -214,6 +214,14 @@ export interface LumiNativeBridge {
   };
   cache?: {
     getSizeBytes: () => Promise<number>;
+    getStats?: () => Promise<{
+      entryCount: number;
+      diskBytes: number;
+      electronCacheBytes: number;
+      totalBytes: number;
+      cacheDir: string;
+    }>;
+    openFolder?: () => Promise<boolean>;
     clear: () => Promise<boolean>;
   };
   updater?: LumiNativeUpdaterApi;

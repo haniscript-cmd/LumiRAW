@@ -12,8 +12,168 @@ const {
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { extractRawThumbnailFromDisk, extractRawFullResFromDisk } = require('./rawThumbExtractor.cjs');
+
+// Persistent local disk preview cache (prevents re-extracting RAW thumbnails on every launch)
+const MAX_PREVIEW_DISK_CACHE_BYTES = 512 * 1024 * 1024; // 512 MB safety cap
+let previewCacheDirEnsured = false;
+
+function getPreviewCacheDir() {
+  return path.join(app.getPath('userData'), 'preview-cache');
+}
+
+async function ensurePreviewCacheDir() {
+  const dir = getPreviewCacheDir();
+  if (!previewCacheDirEnsured) {
+    await fs.promises.mkdir(dir, { recursive: true });
+    previewCacheDirEnsured = true;
+  }
+  return dir;
+}
+
+function buildPreviewCacheFilePath(resolvedPath, size, mtimeMs) {
+  const key = `${resolvedPath}|${size}|${Math.floor(mtimeMs)}`;
+  const hash = crypto.createHash('sha1').update(key).digest('hex');
+  return path.join(getPreviewCacheDir(), `${hash}.lprev`);
+}
+
+async function readPreviewFromDiskCache(resolvedPath) {
+  try {
+    const stat = await fs.promises.stat(resolvedPath);
+    if (!stat.isFile()) return null;
+    const cacheFile = buildPreviewCacheFilePath(resolvedPath, stat.size, stat.mtimeMs);
+    const raw = await fs.promises.readFile(cacheFile);
+    if (raw.byteLength < 8) return null;
+    const headerLen = raw.readUInt32LE(0);
+    if (headerLen <= 0 || headerLen > 65536 || 4 + headerLen >= raw.byteLength) return null;
+    const meta = JSON.parse(raw.subarray(4, 4 + headerLen).toString('utf8'));
+    const jpegBuffer = raw.subarray(4 + headerLen);
+    if (jpegBuffer.byteLength === 0) return null;
+    return {
+      ok: true,
+      jpegBuffer,
+      width: meta.width || 0,
+      height: meta.height || 0,
+      orientation: meta.orientation || 1,
+      orientationDegrees: meta.orientationDegrees || 0,
+      embeddedHasExifOrientation: Boolean(meta.embeddedHasExifOrientation),
+      fileSize: stat.size,
+      source: meta.source ? `${meta.source}:disk-cache` : 'disk-cache',
+      format: meta.format || '',
+      exif: meta.exif || {},
+      fromDiskCache: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writePreviewToDiskCacheAsync(resolvedPath, res) {
+  if (!res || !res.ok || !res.jpegBuffer || res.jpegBuffer.byteLength === 0) return;
+  void (async () => {
+    try {
+      const stat = await fs.promises.stat(resolvedPath);
+      if (!stat.isFile()) return;
+      await ensurePreviewCacheDir();
+      const cacheFile = buildPreviewCacheFilePath(resolvedPath, stat.size, stat.mtimeMs);
+      const metaJson = Buffer.from(
+        JSON.stringify({
+          width: res.width || 0,
+          height: res.height || 0,
+          orientation: res.orientation || 1,
+          orientationDegrees: res.orientationDegrees || 0,
+          embeddedHasExifOrientation: Boolean(res.embeddedHasExifOrientation),
+          source: res.source || 'ifd-offset',
+          format: res.format || '',
+          exif: res.exif || {},
+        }),
+        'utf8'
+      );
+      const headerLen = Buffer.allocUnsafe(4);
+      headerLen.writeUInt32LE(metaJson.byteLength, 0);
+      const payload = Buffer.concat([headerLen, metaJson, res.jpegBuffer]);
+      const tmpFile = `${cacheFile}.${process.pid}.${Date.now()}.tmp`;
+      await fs.promises.writeFile(tmpFile, payload);
+      await fs.promises.rename(tmpFile, cacheFile);
+    } catch {
+      // Non-fatal cache write failure
+    }
+  })();
+}
+
+async function getPreviewDiskCacheStats() {
+  const dir = getPreviewCacheDir();
+  let entryCount = 0;
+  let diskBytes = 0;
+  try {
+    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.lprev')) continue;
+      try {
+        const st = await fs.promises.stat(path.join(dir, entry.name));
+        entryCount++;
+        diskBytes += st.size;
+      } catch {
+        // Skip vanished file
+      }
+    }
+    // Opportunistic cap trim if cache exceeds safety limit
+    if (diskBytes > MAX_PREVIEW_DISK_CACHE_BYTES) {
+      const fileMetas = [];
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith('.lprev')) continue;
+        const full = path.join(dir, entry.name);
+        try {
+          const st = await fs.promises.stat(full);
+          fileMetas.push({ full, size: st.size, mtimeMs: st.mtimeMs });
+        } catch {
+          // ignore
+        }
+      }
+      fileMetas.sort((a, b) => a.mtimeMs - b.mtimeMs);
+      const targetBytes = Math.floor(MAX_PREVIEW_DISK_CACHE_BYTES * 0.8);
+      for (const f of fileMetas) {
+        if (diskBytes <= targetBytes) break;
+        try {
+          await fs.promises.unlink(f.full);
+          diskBytes -= f.size;
+          entryCount--;
+        } catch {
+          // ignore
+        }
+      }
+    }
+  } catch {
+    // Cache directory not created yet
+  }
+  return { entryCount, diskBytes, cacheDir: dir };
+}
+
+async function clearPreviewDiskCache() {
+  const dir = getPreviewCacheDir();
+  let removedCount = 0;
+  let freedBytes = 0;
+  try {
+    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const full = path.join(dir, entry.name);
+      try {
+        const st = await fs.promises.stat(full);
+        await fs.promises.unlink(full);
+        removedCount++;
+        freedBytes += st.size;
+      } catch {
+        // ignore
+      }
+    }
+  } catch {
+    // Directory doesn't exist yet
+  }
+  return { removedCount, freedBytes };
+}
 
 // Lazy native sharp loader (optional dependency; keeps cache off to prevent RAM buildup)
 let sharpInstance = null;
@@ -434,10 +594,14 @@ function registerLumiMediaProtocol() {
       }
 
       if (isThumbRoute && ALLOWED_RAW_EXTENSIONS.has(ext)) {
-        const res = await extractRawThumbnailFromDisk(resolved);
+        const cached = await readPreviewFromDiskCache(resolved);
+        const res = cached || (await extractRawThumbnailFromDisk(resolved));
         if (!res.ok || !res.jpegBuffer) {
           writeMainLog('warn', 'raw', `lumi-media thumb failed [${ext.slice(1).toUpperCase()}] ${path.basename(resolved)}`, res.error || 'No displayable embedded JPEG');
           return new Response(res.error || 'No embedded JPEG preview', { status: 404 });
+        }
+        if (!cached) {
+          writePreviewToDiskCacheAsync(resolved, res);
         }
         return new Response(res.jpegBuffer, {
           status: 200,
@@ -449,6 +613,7 @@ function registerLumiMediaProtocol() {
             'X-Lumi-Height': String(res.height || 0),
             'X-Lumi-Orientation': String(res.orientationDegrees || 0),
             'X-Lumi-Source': String(res.source || 'ifd-offset'),
+            'X-Lumi-Cache': cached ? 'HIT' : 'MISS',
           },
         });
       }
@@ -961,17 +1126,55 @@ ipcMain.handle('shell:openExternal', async (_event, rawUrl) => {
 
 ipcMain.handle('cache:getSizeBytes', async () => {
   try {
+    const disk = await getPreviewDiskCacheStats();
+    let sessionBytes = 0;
     if (mainWindow && !mainWindow.isDestroyed()) {
-      return await mainWindow.webContents.session.getCacheSize();
+      sessionBytes = await mainWindow.webContents.session.getCacheSize();
     }
-    return 0;
+    return sessionBytes + disk.diskBytes;
   } catch {
     return 0;
   }
 });
 
+ipcMain.handle('cache:getStats', async () => {
+  try {
+    const disk = await getPreviewDiskCacheStats();
+    let electronCacheBytes = 0;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      electronCacheBytes = await mainWindow.webContents.session.getCacheSize();
+    }
+    return {
+      entryCount: disk.entryCount,
+      diskBytes: disk.diskBytes,
+      electronCacheBytes,
+      totalBytes: disk.diskBytes + electronCacheBytes,
+      cacheDir: disk.cacheDir,
+    };
+  } catch {
+    return {
+      entryCount: 0,
+      diskBytes: 0,
+      electronCacheBytes: 0,
+      totalBytes: 0,
+      cacheDir: getPreviewCacheDir(),
+    };
+  }
+});
+
+ipcMain.handle('cache:openFolder', async () => {
+  try {
+    const dir = await ensurePreviewCacheDir();
+    const err = await shell.openPath(dir);
+    return !err;
+  } catch {
+    return false;
+  }
+});
+
 ipcMain.handle('cache:clear', async () => {
   try {
+    await clearPreviewDiskCache();
     if (mainWindow && !mainWindow.isDestroyed()) {
       await mainWindow.webContents.session.clearCache();
     }
@@ -1645,6 +1848,21 @@ ipcMain.handle('raw:extractThumb', async (_event, filePath) => {
     if (!ALLOWED_RAW_EXTENSIONS.has(ext)) {
       return { ok: false, error: `Unsupported RAW extension: ${ext}` };
     }
+    const cached = await readPreviewFromDiskCache(resolved);
+    if (cached) {
+      return {
+        ok: true,
+        jpegBytes: new Uint8Array(cached.jpegBuffer),
+        width: cached.width,
+        height: cached.height,
+        orientation: cached.orientation,
+        orientationDegrees: cached.orientationDegrees,
+        embeddedHasExifOrientation: cached.embeddedHasExifOrientation,
+        fileSize: cached.fileSize,
+        source: cached.source,
+        exif: cached.exif,
+      };
+    }
     const res = await extractRawThumbnailFromDisk(resolved);
     const fmt = res.format || ext.slice(1).toUpperCase();
     if (!res.ok || !res.jpegBuffer) {
@@ -1657,6 +1875,7 @@ ipcMain.handle('raw:extractThumb', async (_event, filePath) => {
         exif: res.exif || {},
       };
     }
+    writePreviewToDiskCacheAsync(resolved, res);
     return {
       ok: true,
       jpegBytes: new Uint8Array(res.jpegBuffer),

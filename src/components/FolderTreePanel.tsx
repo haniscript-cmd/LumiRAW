@@ -21,6 +21,10 @@ import {
 } from 'lucide-react';
 import { PhotoAsset, ProjectSource } from '../types/studio';
 import {
+  MarqueeSelectionBox,
+  useContainerMarqueeSelection,
+} from './MarqueeSelectionBox';
+import {
   buildFolderPhotoIndex,
   canMoveFolderIntoTarget,
   computeFolderRangeSelection,
@@ -560,6 +564,7 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
       >
         <div
           data-testid={`folder-tree-row-${source.id}`}
+          data-source-id={source.id}
           data-selected={isSelected ? 'true' : undefined}
           data-drop-active={activeDrop || activeFolderDrop ? 'true' : undefined}
           data-drop-allowed={activeFolderDrop ? (activeFolderDrop.allowed ? 'true' : 'false') : undefined}
@@ -1303,14 +1308,10 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
       )}
 
       {/* Scrollable Folder Tree List */}
-      <div
-        onContextMenu={(e) => {
-          if (e.target === e.currentTarget && onFolderAreaContextMenu) {
-            e.preventDefault();
-            onFolderAreaContextMenu(e);
-          }
-        }}
-        className="flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-0.5"
+      <FolderTreeScrollMarquee
+        effectiveSelectedIds={effectiveSelectedIds}
+        applySelection={applySelection}
+        onFolderAreaContextMenu={onFolderAreaContextMenu}
       >
         {/* Top "All Folders" row */}
         <button
@@ -1394,9 +1395,55 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
             {visibleRoots.map((root, idx) => renderTreeNode(root, idx > 0))}
           </div>
         )}
-      </div>
+      </FolderTreeScrollMarquee>
     </div>
   );
 });
 
 FolderTreePanel.displayName = 'FolderTreePanel';
+
+const FolderTreeScrollMarquee: React.FC<{
+  effectiveSelectedIds: string[];
+  applySelection: (ids: string[]) => void;
+  onFolderAreaContextMenu?: (e: React.MouseEvent) => void;
+  children: React.ReactNode;
+}> = ({ effectiveSelectedIds, applySelection, onFolderAreaContextMenu, children }) => {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const baseSelectionRef = useRef<string[]>([]);
+
+  const { marqueeBox, onContainerMouseDown } = useContainerMarqueeSelection({
+    containerRef: scrollRef,
+    itemSelector: '[data-source-id]',
+    getItemId: (el) => el.getAttribute('data-source-id'),
+    allowOnRows: false,
+    ignoreClosestSelector: 'button, input, textarea, select, [data-drag-handle="true"]',
+    onApplySelection: (hits, additive) => {
+      if (additive) {
+        const merged = new Set([...baseSelectionRef.current, ...hits]);
+        applySelection(Array.from(merged));
+      } else {
+        applySelection(hits);
+      }
+    },
+  });
+
+  return (
+    <div
+      ref={scrollRef}
+      onMouseDown={(e) => {
+        baseSelectionRef.current = effectiveSelectedIds;
+        onContainerMouseDown(e);
+      }}
+      onContextMenu={(e) => {
+        if (e.target === e.currentTarget && onFolderAreaContextMenu) {
+          e.preventDefault();
+          onFolderAreaContextMenu(e);
+        }
+      }}
+      className="relative flex-1 min-h-0 overflow-y-auto px-2 py-1.5 space-y-0.5"
+    >
+      {children}
+      <MarqueeSelectionBox rect={marqueeBox} />
+    </div>
+  );
+};

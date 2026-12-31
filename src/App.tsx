@@ -13,6 +13,7 @@ import React, {
 } from 'react';
 import {
   CheckCircle2,
+  ClipboardPaste,
   Columns,
   Columns2,
   Copy,
@@ -397,6 +398,13 @@ export default function App() {
     Record<string, ContactSheetSlideOverride>
   >({});
   const [isSessionRestored, setIsSessionRestored] = useState(false);
+  const [hadSavedSessionOnBoot] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('lumiraw_has_saved_session_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [lastAutoSaveTime, setLastAutoSaveTime] = useState<number | null>(null);
 
   // Studio Settings & Dynamic Theme System
@@ -1111,6 +1119,20 @@ export default function App() {
             }
             setPhotos((prev) => applySessionToAssets(prev, saved));
           }
+        }
+        try {
+          const hasAny =
+            restored !== null &&
+            ((Array.isArray(restored.projects) &&
+              restored.projects.some((p) => (p.photos || []).length > 0)) ||
+              (Array.isArray(restored.photos) && restored.photos.length > 0));
+          if (hasAny) {
+            window.localStorage.setItem('lumiraw_has_saved_session_v1', '1');
+          } else {
+            window.localStorage.removeItem('lumiraw_has_saved_session_v1');
+          }
+        } catch {
+          // Ignore storage errors
         }
         setIsSessionRestored(true);
       })
@@ -6373,7 +6395,12 @@ export default function App() {
     setActiveBank((b) => (b + 1) % totalBanks);
   }, []);
   const handleOpenContactSheet = useCallback(() => {
-    setContactSheetScopedPhotoIds(null);
+    const sel = selectedPhotoIdsRef.current;
+    if (sel.size > 1) {
+      setContactSheetScopedPhotoIds(Array.from(sel));
+    } else {
+      setContactSheetScopedPhotoIds(null);
+    }
     setActiveWorkspace('contact-sheet');
   }, []);
   const handleCloseContactSheet = useCallback(() => {
@@ -6544,9 +6571,15 @@ export default function App() {
     [projectSources, autoHealMissingThumbnails, handleOrganizerCompleted]
   );
   const handleOpenOrganizer = useCallback(() => {
-    setOrganizerScopedPhotoIds(null);
+    const sel = selectedPhotoIdsRef.current;
+    if (sel.size > 1) {
+      setOrganizerScopedPhotoIds(Array.from(sel));
+      setExportInitialScope('selected');
+    } else {
+      setOrganizerScopedPhotoIds(null);
+      setExportInitialScope('all');
+    }
     setExportInitialFormat('originals');
-    setExportInitialScope('all');
     setExportInitialFolderId(undefined);
     setActiveWorkspace('export-organize');
   }, []);
@@ -8480,7 +8513,7 @@ export default function App() {
 
       {/* Right: Scoped Project Search + conditional Undo */}
       <div className="flex items-center gap-1.5 min-w-0">
-        <div className="relative flex-1 min-w-[140px] max-w-[270px]">
+        <div className="group relative flex-1 min-w-[140px] max-w-[270px]">
           <Search className="w-3 h-3 text-neutral-500 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             ref={projectSearchInputRef}
@@ -8497,9 +8530,31 @@ export default function App() {
             title="Filter in this project or paste a list of numbers (e.g. 0142, 0158) — Ctrl+F"
             aria-label="Filter photos in this project or paste a list of numbers"
             className={`w-full h-6.5 pl-6.5 ${
-              searchQuery ? 'pr-5.5' : 'pr-2'
+              searchQuery ? 'pr-10.5' : 'pr-6.5'
             } text-[11px] bg-[#0F1012] border border-neutral-800/80 rounded-md text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-amber-500 font-mono`}
           />
+          <button
+            type="button"
+            data-testid="project-search-paste-btn"
+            aria-label="Paste into project search"
+            title="Paste from clipboard"
+            onClick={async () => {
+              try {
+                if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') return;
+                const text = await navigator.clipboard.readText();
+                if (!text) return;
+                handleSearchQueryChange(text.replace(/\r?\n/g, ', ').trim());
+                projectSearchInputRef.current?.focus();
+              } catch {
+                // Clipboard permission unavailable
+              }
+            }}
+            className={`absolute ${
+              searchQuery ? 'right-5.5' : 'right-1'
+            } top-1/2 -translate-y-1/2 p-0.5 rounded text-neutral-400 hover:text-white hover:bg-neutral-800 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer`}
+          >
+            <ClipboardPaste className="w-3 h-3" />
+          </button>
           {searchQuery && (
             <button
               type="button"
@@ -9199,6 +9254,7 @@ export default function App() {
             onSelectAllCategories={() =>
               setSelectedCategoryIds(categories.map((c) => c.id))
             }
+            onSetSelectedCategories={(ids) => setSelectedCategoryIds(ids)}
             ratingFilter={ratingFilter}
             onChangeRatingFilter={setRatingFilter}
             exifFacetFilter={exifFacetFilter}
@@ -9283,6 +9339,19 @@ export default function App() {
         {/* Zone 2: Center Main Viewport + Flush Bottom EXIF/Selection Status Bar (aligned with sidebar footer) */}
         <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden">
         <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden relative">
+          {!isSessionRestored && hadSavedSessionOnBoot && photos.length === 0 && (
+            <div
+              data-testid="session-restore-veil"
+              className="absolute inset-0 z-40 bg-[var(--st-bg-app)] flex items-center justify-center pointer-events-none"
+            >
+              <div className="flex flex-col items-center gap-3 opacity-80">
+                <LumiLogo framed className="w-10 h-10 text-[var(--st-accent)]" title="LumiRaw" />
+                <div className="w-24 h-1 rounded-full bg-neutral-800 overflow-hidden">
+                  <div className="h-full w-1/2 bg-[var(--st-accent)] rounded-full animate-pulse" />
+                </div>
+              </div>
+            </div>
+          )}
           {/* Smoothly transitioning Grid / Loupe / Split dual-pane container */}
           {viewMode !== 'compare' && (
             <div

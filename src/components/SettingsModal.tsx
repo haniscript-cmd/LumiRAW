@@ -395,6 +395,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [copiedThemeId, setCopiedThemeId] = useState<string | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [cacheBytes, setCacheBytes] = useState<number | null>(null);
+  const [cacheDiskBytes, setCacheDiskBytes] = useState<number>(0);
+  const [cacheDiskEntries, setCacheDiskEntries] = useState<number>(0);
   const [cacheEntries, setCacheEntries] = useState<number>(0);
   const [cacheStatusMsg, setCacheStatusMsg] = useState<string | null>(null);
   const [clearingCache, setClearingCache] = useState(false);
@@ -444,7 +446,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const entries = getTrueFullResCacheSize() + getTrueRawCacheSize() + getFullResCacheSize();
     setCacheEntries(entries);
     const native = getLumiNative();
-    if (native?.cache?.getSizeBytes) {
+    if (native?.cache?.getStats) {
+      try {
+        const stats = await native.cache.getStats();
+        setCacheDiskEntries(stats?.entryCount || 0);
+        setCacheDiskBytes(stats?.diskBytes || 0);
+        setCacheBytes(typeof stats?.totalBytes === 'number' ? stats.totalBytes : 0);
+      } catch {
+        setCacheBytes(null);
+      }
+    } else if (native?.cache?.getSizeBytes) {
       try {
         const bytes = await native.cache.getSizeBytes();
         setCacheBytes(typeof bytes === 'number' ? bytes : 0);
@@ -1703,20 +1714,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         className="text-[11px] font-mono tabular-nums text-neutral-400 mt-0.5"
                       >
                         {cacheBytes !== null
-                          ? `${formatBytes(cacheBytes)} disk cache · ${cacheEntries} in-memory entries`
+                          ? `${formatBytes(cacheBytes)} total (${cacheDiskEntries} cached RAW previews · ${formatBytes(cacheDiskBytes)}) · ${cacheEntries} in-memory`
                           : `${cacheEntries} in-memory preview entries`}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      data-testid="settings-clear-cache-btn"
-                      disabled={clearingCache}
-                      onClick={() => void handleClearThumbnailCache()}
-                      className="h-8 px-3 rounded-lg bg-[#1B1D21] hover:bg-neutral-800 border border-neutral-700/80 text-xs font-medium text-neutral-100 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 text-neutral-300" />
-                      <span>{clearingCache ? 'Clearing…' : 'Clear Thumbnail Cache'}</span>
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {getLumiNative()?.cache?.openFolder && (
+                        <button
+                          type="button"
+                          data-testid="settings-open-cache-folder-btn"
+                          onClick={() => void getLumiNative()?.cache?.openFolder?.()}
+                          className="h-8 px-2.5 rounded-lg bg-[#1B1D21] hover:bg-neutral-800 border border-neutral-700/80 text-xs font-medium text-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5 text-neutral-400" />
+                          <span>Open Folder</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="settings-clear-cache-btn"
+                        disabled={clearingCache}
+                        onClick={() => void handleClearThumbnailCache()}
+                        className="h-8 px-3 rounded-lg bg-[#1B1D21] hover:bg-neutral-800 border border-neutral-700/80 text-xs font-medium text-neutral-100 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-neutral-300" />
+                        <span>{clearingCache ? 'Clearing…' : 'Clear Thumbnail Cache'}</span>
+                      </button>
+                    </div>
                   </div>
 
                   {cacheStatusMsg && (
