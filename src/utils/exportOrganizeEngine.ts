@@ -564,6 +564,31 @@ export function buildExportExecutionPlan(
     }
   }
 
+  // Critical ordering guarantee: when fileAction is 'move' with multiTagMode 'each'
+  // (or raw_plus_jpeg), ALL copy_original and convert_jpeg ops for a photo MUST run
+  // BEFORE its move_original op(s) so the source file still exists on disk when read.
+  const photoOpGroups = new Map<string, ExportPlannedOperation[]>();
+  const orderedOps: ExportPlannedOperation[] = [];
+  for (const op of operations) {
+    let g = photoOpGroups.get(op.photo.id);
+    if (!g) {
+      g = [];
+      photoOpGroups.set(op.photo.id, g);
+    }
+    g.push(op);
+  }
+  const opPriority = (kind: ExportPlannedOperation['kind']): number => {
+    if (kind === 'convert_jpeg') return 0;
+    if (kind === 'copy_original') return 1;
+    return 2; // move_original ALWAYS runs last for a given photo
+  };
+  for (const group of photoOpGroups.values()) {
+    group.sort((a, b) => opPriority(a.kind) - opPriority(b.kind));
+    orderedOps.push(...group);
+  }
+  operations.length = 0;
+  operations.push(...orderedOps);
+
   // Build hierarchical tree preview (including excluded folders marked excluded:true so user can restore them)
   const nodeMap = new Map<string, ExportPreviewTreeNode>();
   const rootChildren: ExportPreviewTreeNode[] = [];
@@ -653,6 +678,8 @@ export interface MovedPhotoPathUpdate {
   newNefPath?: string;
   newJpgPath?: string;
   newRelativePath?: string;
+  newSourceId?: string;
+  newSourceLabel?: string;
 }
 
 /**
@@ -674,6 +701,8 @@ export function applyMovedPhotoPathUpdates(
       ...(upd.newNefPath ? { nefPath: normalizeDiskPath(upd.newNefPath) } : {}),
       ...(upd.newJpgPath ? { jpgPath: normalizeDiskPath(upd.newJpgPath) } : {}),
       ...(upd.newRelativePath ? { relativePath: normalizeRelativePath(upd.newRelativePath) } : {}),
+      ...(upd.newSourceId ? { sourceId: upd.newSourceId } : {}),
+      ...(upd.newSourceLabel ? { sourceLabel: upd.newSourceLabel } : {}),
     };
   });
 }

@@ -15,7 +15,7 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = {
   showLiveExifInStatusBar: true,
   defaultIncludeSubfolders: true,
   rawPreviewConcurrency: 'auto',
-  defaultGridDisplayMode: 'grid',
+  defaultGridDisplayMode: 'justified',
   defaultGridSortBy: 'filename',
   defaultGridSortDir: 'asc',
   defaultGridCols: 3,
@@ -75,6 +75,9 @@ export function loadStudioSettings(): StudioSettings {
     if (!parsed.lumiDefaultThemeMigratedV1 && merged.themeId === 'dark-orange') {
       merged.themeId = 'dark-lime';
     }
+    if (!parsed.lumiDefaultGridJustifiedMigratedV1 && merged.defaultGridDisplayMode === 'grid') {
+      merged.defaultGridDisplayMode = 'justified';
+    }
     return merged;
   } catch {
     return {
@@ -92,6 +95,7 @@ export function saveStudioSettings(settings: StudioSettings): void {
       JSON.stringify({
         ...settings,
         lumiDefaultThemeMigratedV1: true,
+        lumiDefaultGridJustifiedMigratedV1: true,
         lumiTypographyFinalV1: true,
       })
     );

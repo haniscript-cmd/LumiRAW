@@ -1,0 +1,805 @@
+LumiRaw Beta Diagnostics Log
+Generated: 2026-12-31 15:32:18.574
+Entries: 800
+Platform: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) react-example/0.1.22 Chrome/156.0.8078.159 Electron/45.8.3 Safari/537.36
+------------------------------------------------------------
+[2026-12-31 15:11:59.806] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2620.NEF -> 4000x6000 (807 KB, baked=0)
+[2026-12-31 15:11:59.807] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2618.NEF -> 4000x6000 (799 KB, baked=0)
+[2026-12-31 15:12:00.348] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2609_myamqxso_1171_g1ad2 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:00.349] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2619.NEF [4000x6000, 801 KB] via embedded-largest (986ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2619_myamqxso_1181_la2rh","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:00.391] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2619.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2619_myamqxso_1181_la2rh","source":"embedded-largest"}
+[2026-12-31 15:12:00.708] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2611_myamqxso_1173_0xdu1 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:00.708] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2620.NEF [4000x6000, 828 KB] via embedded-largest (904ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2620_myamqxso_1182_qa8fa","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:00.715] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2620.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2620_myamqxso_1182_qa8fa","source":"embedded-largest"}
+[2026-12-31 15:12:00.737] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2620.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2620_myamqxso_1182_qa8fa","source":"embedded-largest"}
+[2026-12-31 15:12:00.938] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2603_myamqxso_1165_w58qg | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:00.938] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2618.NEF [4000x6000, 785 KB] via embedded-largest (1134ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2618_myamqxso_1180_ztscn","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:00.973] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2621.NEF -> 4000x6000 (893 KB, baked=0)
+[2026-12-31 15:12:01.124] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2622.NEF -> 4000x6000 (889 KB, baked=0)
+[2026-12-31 15:12:01.284] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2622.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2622_myamqxso_1184_rgz4p","source":"embedded-largest"}
+[2026-12-31 15:12:01.296] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2623.NEF -> 4000x6000 (1334 KB, baked=0)
+[2026-12-31 15:12:02.129] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2602_myamqxso_1164_uf154 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:02.129] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2622.NEF [4000x6000, 964 KB] via embedded-largest (1006ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2622_myamqxso_1184_rgz4p","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:02.162] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2622.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2622_myamqxso_1184_rgz4p","source":"embedded-largest"}
+[2026-12-31 15:12:02.372] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2623.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2623_myamqxso_1185_rn94v","source":"embedded-largest"}
+[2026-12-31 15:12:02.412] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2604_myamqxso_1166_efn0t | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:02.412] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2621.NEF [4000x6000, 970 KB] via embedded-largest (1440ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2621_myamqxso_1183_nvws4","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:02.580] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2624.NEF -> 4000x6000 (1318 KB, baked=0)
+[2026-12-31 15:12:03.339] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2631.NEF -> 4000x6000 (1310 KB, baked=0)
+[2026-12-31 15:12:03.350] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2631.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2631_myamqxso_1193_gpyuy","source":"embedded-largest"}
+[2026-12-31 15:12:03.415] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2631.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2631_myamqxso_1193_gpyuy","source":"embedded-largest"}
+[2026-12-31 15:12:03.767] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2632.NEF -> 4000x6000 (789 KB, baked=0)
+[2026-12-31 15:12:03.769] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2630.NEF -> 4000x6000 (1301 KB, baked=0)
+[2026-12-31 15:12:06.305] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2620_myamqxso_1182_qa8fa | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:06.305] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2631.NEF [4000x6000, 1616 KB] via embedded-largest (2968ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2631_myamqxso_1193_gpyuy","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:06.342] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2631.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2631_myamqxso_1193_gpyuy","source":"embedded-largest"}
+[2026-12-31 15:12:06.593] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2618_myamqxso_1180_ztscn | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:06.593] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2624.NEF [4000x6000, 1682 KB] via embedded-largest (4014ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2624_myamqxso_1186_lqwt4","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:06.909] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2632.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2632_myamqxso_1194_x1j47","source":"embedded-largest"}
+[2026-12-31 15:12:07.007] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2619_myamqxso_1181_la2rh | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:07.007] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2632.NEF [4000x6000, 732 KB] via embedded-largest (3241ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2632_myamqxso_1194_x1j47","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:07.039] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2632.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2632_myamqxso_1194_x1j47","source":"embedded-largest"}
+[2026-12-31 15:12:07.187] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2633.NEF -> 4000x6000 (787 KB, baked=0)
+[2026-12-31 15:12:07.236] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2621_myamqxso_1183_nvws4 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:07.236] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2623.NEF [4000x6000, 1701 KB] via embedded-largest (5942ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2623_myamqxso_1185_rn94v","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:07.404] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2622_myamqxso_1184_rgz4p | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:07.404] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2630.NEF [4000x6000, 1615 KB] via embedded-largest (3638ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2630_myamqxso_1192_vyito","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:07.633] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2624_myamqxso_1186_lqwt4 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:07.633] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2633.NEF [4000x6000, 734 KB] via embedded-largest (448ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2633_myamqxso_1195_4tjg4","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:07.777] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2636.NEF -> 4000x6000 (743 KB, baked=0)
+[2026-12-31 15:12:07.929] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2636.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2636_myamqxso_1198_2w819","source":"embedded-largest"}
+[2026-12-31 15:12:08.188] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2635.NEF -> 4000x6000 (778 KB, baked=0)
+[2026-12-31 15:12:08.189] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2637.NEF -> 4000x6000 (1418 KB, baked=0)
+[2026-12-31 15:12:08.938] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2632_myamqxso_1194_x1j47 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:08.938] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2636.NEF [4000x6000, 649 KB] via embedded-largest (1162ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2636_myamqxso_1198_2w819","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:08.974] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2636.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2636_myamqxso_1198_2w819","source":"embedded-largest"}
+[2026-12-31 15:12:09.318] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2631_myamqxso_1193_gpyuy | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:09.318] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2635.NEF [4000x6000, 704 KB] via embedded-largest (1132ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2635_myamqxso_1197_tnydz","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:09.757] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2623_myamqxso_1185_rn94v | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:09.757] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2637.NEF [4000x6000, 1777 KB] via embedded-largest (1572ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2637_myamqxso_1199_s6rea","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:10.044] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2637.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2637_myamqxso_1199_s6rea","source":"embedded-largest"}
+[2026-12-31 15:12:10.266] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2638.NEF -> 4000x6000 (1427 KB, baked=0)
+[2026-12-31 15:12:10.932] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2646.NEF -> 4000x6000 (1459 KB, baked=0)
+[2026-12-31 15:12:11.008] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2646.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2646_myamqxso_1208_7iqv6","source":"embedded-largest"}
+[2026-12-31 15:12:11.397] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2647.NEF -> 4000x6000 (1935 KB, baked=0)
+[2026-12-31 15:12:11.399] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2645.NEF -> 4000x6000 (1470 KB, baked=0)
+[2026-12-31 15:12:13.007] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2630_myamqxso_1192_vyito | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:13.007] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2646.NEF [4000x6000, 1836 KB] via embedded-largest (2078ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2646_myamqxso_1208_7iqv6","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:13.048] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2633_myamqxso_1195_4tjg4 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:13.048] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2638.NEF [4000x6000, 1792 KB] via embedded-largest (2784ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2638_myamqxso_1200_sh2ql","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:13.049] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2646.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2646_myamqxso_1208_7iqv6","source":"embedded-largest"}
+[2026-12-31 15:12:14.548] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2635_myamqxso_1197_tnydz | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:14.548] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2645.NEF [4000x6000, 1853 KB] via embedded-largest (3157ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2645_myamqxso_1207_9xwwj","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:14.836] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2637_myamqxso_1199_s6rea | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:14.836] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2647.NEF [4000x6000, 2508 KB] via embedded-largest (3446ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2647_myamqxso_1209_jfu1d","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:14.947] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2647.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2647_myamqxso_1209_jfu1d","source":"embedded-largest"}
+[2026-12-31 15:12:15.049] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2648.NEF -> 4000x6000 (1694 KB, baked=0)
+[2026-12-31 15:12:15.655] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2636_myamqxso_1198_2w819 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:15.656] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2648.NEF [4000x6000, 2174 KB] via embedded-largest (609ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2648_myamqxso_1210_h7tjq","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:15.794] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2650.NEF -> 4000x6000 (1375 KB, baked=0)
+[2026-12-31 15:12:16.008] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2650.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2650_myamqxso_1212_zsxld","source":"embedded-largest"}
+[2026-12-31 15:12:16.017] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2651.NEF -> 4000x6000 (1064 KB, baked=0)
+[2026-12-31 15:12:16.019] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2649.NEF -> 4000x6000 (1455 KB, baked=0)
+[2026-12-31 15:12:17.330] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2638_myamqxso_1200_sh2ql | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:17.331] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2651.NEF [4000x6000, 1243 KB] via embedded-largest (1316ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2651_myamqxso_1213_0exgf","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:18.920] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2645_myamqxso_1207_9xwwj | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:18.920] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2649.NEF [4000x6000, 1903 KB] via embedded-largest (2905ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2649_myamqxso_1211_ucdzl","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:19.110] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2647_myamqxso_1209_jfu1d | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:19.110] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2650.NEF [4000x6000, 1783 KB] via embedded-largest (3318ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2650_myamqxso_1212_zsxld","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:19.162] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2650.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2650_myamqxso_1212_zsxld","source":"embedded-largest"}
+[2026-12-31 15:12:19.924] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2651.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2651_myamqxso_1213_0exgf","source":"embedded-largest"}
+[2026-12-31 15:12:20.269] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2652.NEF -> 4000x6000 (931 KB, baked=0)
+[2026-12-31 15:12:20.739] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2646_myamqxso_1208_7iqv6 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:20.739] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2652.NEF [4000x6000, 1018 KB] via embedded-largest (471ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2652_myamqxso_1214_iq9uc","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:20.897] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2657.NEF -> 6000x4000 (1117 KB, baked=1)
+[2026-12-31 15:12:20.906] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2648_myamqxso_1210_h7tjq | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:20.906] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2657.NEF [6000x4000, 1117 KB] via embedded-largest (10ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2657_myamqxso_1219_rfqgv","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:20.963] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2657.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2657_myamqxso_1219_rfqgv","source":"embedded-largest"}
+[2026-12-31 15:12:21.274] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2656.NEF -> 6000x4000 (848 KB, baked=1)
+[2026-12-31 15:12:21.278] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2649_myamqxso_1211_ucdzl | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:21.278] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2656.NEF [6000x4000, 848 KB] via embedded-largest (6ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2656_myamqxso_1218_qpu6a","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:21.275] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2658.NEF -> 4000x6000 (1156 KB, baked=0)
+[2026-12-31 15:12:22.737] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2651_myamqxso_1213_0exgf | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:22.737] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2658.NEF [4000x6000, 1400 KB] via embedded-largest (1465ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2658_myamqxso_1220_ty9co","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:23.273] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2658.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2658_myamqxso_1220_ty9co","source":"embedded-largest"}
+[2026-12-31 15:12:23.622] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2659.NEF -> 4000x6000 (1151 KB, baked=0)
+[2026-12-31 15:12:23.815] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2659.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2659_myamqxso_1221_y9dsd","source":"embedded-largest"}
+[2026-12-31 15:12:24.265] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2650_myamqxso_1212_zsxld | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:24.265] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2659.NEF [4000x6000, 1392 KB] via embedded-largest (645ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2659_myamqxso_1221_y9dsd","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:24.299] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2659.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2659_myamqxso_1221_y9dsd","source":"embedded-largest"}
+[2026-12-31 15:12:24.449] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2660.NEF -> 4000x6000 (792 KB, baked=0)
+[2026-12-31 15:12:25.208] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2652_myamqxso_1214_iq9uc | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:25.208] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2660.NEF [4000x6000, 746 KB] via embedded-largest (761ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2660_myamqxso_1222_d2x73","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:25.473] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2666.NEF -> 6000x4000 (1249 KB, baked=1)
+[2026-12-31 15:12:25.481] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2656_myamqxso_1218_qpu6a | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:25.481] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2666.NEF [6000x4000, 1249 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2666_myamqxso_1225_jft0n","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:25.538] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2666.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2666_myamqxso_1225_jft0n","source":"embedded-largest"}
+[2026-12-31 15:12:25.628] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2665.NEF -> 4000x6000 (828 KB, baked=0)
+[2026-12-31 15:12:25.652] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2657_myamqxso_1219_rfqgv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:25.652] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2667.NEF [6000x4000, 1292 KB] via embedded-largest (25ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2667_myamqxso_1226_hscxe","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:25.629] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2667.NEF -> 6000x4000 (1292 KB, baked=1)
+[2026-12-31 15:12:27.255] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2659_myamqxso_1221_y9dsd | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:27.255] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2665.NEF [4000x6000, 809 KB] via embedded-largest (1628ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2665_myamqxso_1224_v9cw4","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:27.371] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2675.NEF -> 6000x4000 (1286 KB, baked=1)
+[2026-12-31 15:12:27.386] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2658_myamqxso_1220_ty9co | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:27.386] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2675.NEF [6000x4000, 1286 KB] via embedded-largest (16ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2675_myamqxso_1234_dolo2","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:27.441] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2675.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2675_myamqxso_1234_dolo2","source":"embedded-largest"}
+[2026-12-31 15:12:27.737] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2674.NEF -> 6000x4000 (1290 KB, baked=1)
+[2026-12-31 15:12:27.741] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2660_myamqxso_1222_d2x73 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:27.741] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2674.NEF [6000x4000, 1290 KB] via embedded-largest (6ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2674_myamqxso_1233_zmh12","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:27.738] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2676.NEF -> 6000x4000 (1599 KB, baked=1)
+[2026-12-31 15:12:27.745] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2666_myamqxso_1225_jft0n | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:27.745] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2676.NEF [6000x4000, 1599 KB] via embedded-largest (10ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2676_myamqxso_1235_gtb2o","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:33.108] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2681.NEF -> 4000x6000 (2006 KB, baked=0)
+[2026-12-31 15:12:33.185] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2681.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2681_myamqxso_1240_awjmp","source":"embedded-largest"}
+[2026-12-31 15:12:33.548] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2680.NEF -> 6000x4000 (1994 KB, baked=1)
+[2026-12-31 15:12:33.555] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2667_myamqxso_1226_hscxe | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:33.555] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2680.NEF [6000x4000, 1994 KB] via embedded-largest (11ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2680_myamqxso_1239_lnvhk","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:33.550] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2682.NEF -> 4000x6000 (1904 KB, baked=0)
+[2026-12-31 15:12:35.741] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2665_myamqxso_1224_v9cw4 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:35.741] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2681.NEF [4000x6000, 2532 KB] via embedded-largest (2636ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2681_myamqxso_1240_awjmp","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:35.799] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2681.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2681_myamqxso_1240_awjmp","source":"embedded-largest"}
+[2026-12-31 15:12:36.996] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2675_myamqxso_1234_dolo2 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:36.996] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2682.NEF [4000x6000, 2512 KB] via embedded-largest (3451ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2682_myamqxso_1241_rpgje","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:37.832] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2684.NEF -> 4000x6000 (930 KB, baked=0)
+[2026-12-31 15:12:38.041] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2684.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2684_myamqxso_1243_4fieb","source":"embedded-largest"}
+[2026-12-31 15:12:38.044] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2685.NEF -> 4000x6000 (1114 KB, baked=0)
+[2026-12-31 15:12:38.046] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2683.NEF -> 4000x6000 (1880 KB, baked=0)
+[2026-12-31 15:12:39.344] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2676_myamqxso_1235_gtb2o | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:39.344] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2685.NEF [4000x6000, 1273 KB] via embedded-largest (1302ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2685_myamqxso_1244_8yc28","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:40.970] [MAIN    ] [INFO ] [RAW      ] raw:readRawForDecode [NEF] DSC_2681.NEF (33.1 MB)
+[2026-12-31 15:12:41.542] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2674_myamqxso_1233_zmh12 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:41.542] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2684.NEF [4000x6000, 1068 KB] via embedded-largest (3711ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2684_myamqxso_1243_4fieb","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:41.593] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2684.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2684_myamqxso_1243_4fieb","source":"embedded-largest"}
+[2026-12-31 15:12:41.836] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2680_myamqxso_1239_lnvhk | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:41.836] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2683.NEF [4000x6000, 2489 KB] via embedded-largest (3795ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2683_myamqxso_1242_x7hpv","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:42.002] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2685.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2685_myamqxso_1244_8yc28","source":"embedded-largest"}
+[2026-12-31 15:12:42.105] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2686.NEF -> 4000x6000 (894 KB, baked=0)
+[2026-12-31 15:12:43.053] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2681_myamqxso_1240_awjmp | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:43.053] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2686.NEF [4000x6000, 993 KB] via embedded-largest (949ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2686_myamqxso_1245_twy1t","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:43.308] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2686.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2686_myamqxso_1245_twy1t","source":"embedded-largest"}
+[2026-12-31 15:12:43.408] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2687.NEF -> 4000x6000 (870 KB, baked=0)
+[2026-12-31 15:12:44.191] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2682_myamqxso_1241_rpgje | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:44.191] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2687.NEF [4000x6000, 986 KB] via embedded-largest (784ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2687_myamqxso_1246_apqmz","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:44.194] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2687.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2687_myamqxso_1246_apqmz","source":"embedded-largest"}
+[2026-12-31 15:12:44.214] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2688.NEF -> 4000x6000 (869 KB, baked=0)
+[2026-12-31 15:12:44.222] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2687.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2687_myamqxso_1246_apqmz","source":"embedded-largest"}
+[2026-12-31 15:12:45.479] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2683_myamqxso_1242_x7hpv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:45.479] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2688.NEF [4000x6000, 939 KB] via embedded-largest (1267ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2688_myamqxso_1247_29exp","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:46.701] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2688.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2688_myamqxso_1247_29exp","source":"embedded-largest"}
+[2026-12-31 15:12:46.801] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2689.NEF -> 4000x6000 (811 KB, baked=0)
+[2026-12-31 15:12:47.325] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2689.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2689_myamqxso_1248_gpkyl","source":"embedded-largest"}
+[2026-12-31 15:12:47.356] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2690.NEF -> 6000x4000 (834 KB, baked=1)
+[2026-12-31 15:12:47.362] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2684_myamqxso_1243_4fieb | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:47.362] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2690.NEF [6000x4000, 834 KB] via embedded-largest (7ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2690_myamqxso_1249_u0j9e","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:47.406] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2685_myamqxso_1244_8yc28 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:47.406] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2689.NEF [4000x6000, 851 KB] via embedded-largest (606ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2689_myamqxso_1248_gpkyl","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:47.447] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2689.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2689_myamqxso_1248_gpkyl","source":"embedded-largest"}
+[2026-12-31 15:12:49.714] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2690.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2690_myamqxso_1249_u0j9e","source":"embedded-largest"}
+[2026-12-31 15:12:49.795] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2691.NEF -> 6000x4000 (899 KB, baked=1)
+[2026-12-31 15:12:49.799] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2686_myamqxso_1245_twy1t | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:49.799] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2691.NEF [6000x4000, 899 KB] via embedded-largest (5ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2691_myamqxso_1250_fwabj","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:50.609] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2694.NEF -> 4000x6000 (1022 KB, baked=0)
+[2026-12-31 15:12:50.817] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2694.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2694_myamqxso_1253_7865u","source":"embedded-largest"}
+[2026-12-31 15:12:50.927] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2693.NEF -> 4000x6000 (819 KB, baked=0)
+[2026-12-31 15:12:50.929] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2695.NEF -> 4000x6000 (1847 KB, baked=0)
+[2026-12-31 15:12:51.955] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2687_myamqxso_1246_apqmz | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:51.955] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2693.NEF [4000x6000, 848 KB] via embedded-largest (1031ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2693_myamqxso_1252_ky68t","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:52.305] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2688_myamqxso_1247_29exp | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:52.305] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2695.NEF [4000x6000, 2353 KB] via embedded-largest (1381ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2695_myamqxso_1254_bhdj5","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:52.394] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2690_myamqxso_1249_u0j9e | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:52.394] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2694.NEF [4000x6000, 1132 KB] via embedded-largest (1786ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2694_myamqxso_1253_7865u","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:52.446] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2694.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2694_myamqxso_1253_7865u","source":"embedded-largest"}
+[2026-12-31 15:12:52.866] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2696.NEF -> 4000x6000 (849 KB, baked=0)
+[2026-12-31 15:12:53.028] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2696.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2696_myamqxso_1255_uxej8","source":"embedded-largest"}
+[2026-12-31 15:12:53.210] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2697.NEF -> 4000x6000 (1584 KB, baked=0)
+[2026-12-31 15:12:54.547] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2689_myamqxso_1248_gpkyl | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:54.547] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2696.NEF [4000x6000, 860 KB] via embedded-largest (1682ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2696_myamqxso_1255_uxej8","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:54.579] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2696.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2696_myamqxso_1255_uxej8","source":"embedded-largest"}
+[2026-12-31 15:12:55.328] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2691_myamqxso_1250_fwabj | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:55.328] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2697.NEF [4000x6000, 2036 KB] via embedded-largest (2121ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2697_myamqxso_1256_8ql2z","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:55.609] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2711.NEF -> 4000x6000 (1240 KB, baked=0)
+[2026-12-31 15:12:55.772] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2711.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2711_myamqxso_1270_p7sdh","source":"embedded-largest"}
+[2026-12-31 15:12:56.108] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2694_myamqxso_1253_7865u | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:56.108] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2711.NEF [4000x6000, 1467 KB] via embedded-largest (501ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2711_myamqxso_1270_p7sdh","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:56.140] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2711.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2711_myamqxso_1270_p7sdh","source":"embedded-largest"}
+[2026-12-31 15:12:56.269] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2710.NEF -> 4000x6000 (1251 KB, baked=0)
+[2026-12-31 15:12:56.271] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2712.NEF -> 6000x4000 (2097 KB, baked=1)
+[2026-12-31 15:12:56.284] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2693_myamqxso_1252_ky68t | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:56.284] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2712.NEF [6000x4000, 2097 KB] via embedded-largest (17ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2712_myamqxso_1271_jc7o7","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:57.544] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2695_myamqxso_1254_bhdj5 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:57.544] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2710.NEF [4000x6000, 1484 KB] via embedded-largest (1277ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2710_myamqxso_1269_xf6tn","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:57.988] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2712.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2712_myamqxso_1271_jc7o7","source":"embedded-largest"}
+[2026-12-31 15:12:58.086] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2713.NEF -> 6000x4000 (1993 KB, baked=1)
+[2026-12-31 15:12:58.095] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2696_myamqxso_1255_uxej8 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:58.095] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2713.NEF [6000x4000, 1993 KB] via embedded-largest (11ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2713_myamqxso_1272_4v86w","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:58.585] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2716.NEF -> 4000x6000 (1228 KB, baked=0)
+[2026-12-31 15:12:58.799] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2716.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2716_myamqxso_1275_9q146","source":"embedded-largest"}
+[2026-12-31 15:12:58.810] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2717.NEF -> 6000x4000 (1342 KB, baked=1)
+[2026-12-31 15:12:58.817] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2697_myamqxso_1256_8ql2z | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:58.817] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2717.NEF [6000x4000, 1342 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2717_myamqxso_1276_55zd9","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:12:58.812] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2715.NEF -> 4000x6000 (1287 KB, baked=0)
+[2026-12-31 15:12:59.373] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2710_myamqxso_1269_xf6tn | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:59.373] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2716.NEF [4000x6000, 1482 KB] via embedded-largest (790ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2716_myamqxso_1275_9q146","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:59.423] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2716.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2716_myamqxso_1275_9q146","source":"embedded-largest"}
+[2026-12-31 15:12:59.575] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2712.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2712_myamqxso_1271_jc7o7","source":"embedded-largest"}
+[2026-12-31 15:12:59.841] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2717_myamqxso_1276_55zd9 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:59.841] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2715.NEF [4000x6000, 1570 KB] via embedded-largest (1033ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2715_myamqxso_1274_6q6ul","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:12:59.869] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2716.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2716_myamqxso_1275_9q146","source":"embedded-largest"}
+[2026-12-31 15:12:59.976] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2717.NEF -> 6000x4000 (1342 KB, baked=1)
+[2026-12-31 15:12:59.982] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2712_myamqxso_1271_jc7o7 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:12:59.982] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2717.NEF [6000x4000, 1342 KB] via embedded-largest (7ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2717_myamqxso_1276_55zd9","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:02.394] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2719.NEF -> 4000x6000 (1333 KB, baked=0)
+[2026-12-31 15:13:02.468] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2719.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2719_myamqxso_1278_txvch","source":"embedded-largest"}
+[2026-12-31 15:13:02.792] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2713_myamqxso_1272_4v86w | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:02.792] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2719.NEF [4000x6000, 1660 KB] via embedded-largest (399ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2719_myamqxso_1278_txvch","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:02.845] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2719.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2719_myamqxso_1278_txvch","source":"embedded-largest"}
+[2026-12-31 15:13:02.878] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2720.NEF -> 4000x6000 (1107 KB, baked=0)
+[2026-12-31 15:13:02.879] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2718.NEF -> 6000x4000 (1799 KB, baked=1)
+[2026-12-31 15:13:02.886] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2711_myamqxso_1270_p7sdh | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:02.886] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2718.NEF [6000x4000, 1799 KB] via embedded-largest (10ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2718_myamqxso_1277_xc0o8","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:02.931] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2724.NEF -> 4000x6000 (1169 KB, baked=0)
+[2026-12-31 15:13:03.082] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2724.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2724_myamqxso_1283_14ckd","source":"embedded-largest"}
+[2026-12-31 15:13:03.333] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2725.NEF -> 4000x6000 (1100 KB, baked=0)
+[2026-12-31 15:13:03.334] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2723.NEF -> 4000x6000 (1119 KB, baked=0)
+[2026-12-31 15:13:04.032] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2716_myamqxso_1275_9q146 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:04.032] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2724.NEF [4000x6000, 1416 KB] via embedded-largest (1103ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2724_myamqxso_1283_14ckd","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:04.072] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2724.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2724_myamqxso_1283_14ckd","source":"embedded-largest"}
+[2026-12-31 15:13:05.336] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2717_myamqxso_1276_55zd9 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:05.336] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2723.NEF [4000x6000, 1330 KB] via embedded-largest (2005ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2723_myamqxso_1282_vpxhy","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:05.509] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2715_myamqxso_1274_6q6ul | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:05.509] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2725.NEF [4000x6000, 1311 KB] via embedded-largest (2179ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2725_myamqxso_1284_9ik18","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:05.720] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2719_myamqxso_1278_txvch | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:05.720] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2720.NEF [4000x6000, 1294 KB] via embedded-largest (2844ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2720_myamqxso_1279_hw1zh","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:06.532] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2725.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2725_myamqxso_1284_9ik18","source":"embedded-largest"}
+[2026-12-31 15:13:06.631] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2726.NEF -> 4000x6000 (1384 KB, baked=0)
+[2026-12-31 15:13:07.976] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2718_myamqxso_1277_xc0o8 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:07.976] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2726.NEF [4000x6000, 1752 KB] via embedded-largest (1347ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2726_myamqxso_1285_8eeh0","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:08.831] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2726.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2726_myamqxso_1285_8eeh0","source":"embedded-largest"}
+[2026-12-31 15:13:08.922] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2727.NEF -> 4000x6000 (1394 KB, baked=0)
+[2026-12-31 15:13:09.505] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2720_myamqxso_1279_hw1zh | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:09.505] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2727.NEF [4000x6000, 1769 KB] via embedded-largest (585ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2727_myamqxso_1286_g3w71","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:09.883] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2728.NEF -> 4000x6000 (1310 KB, baked=0)
+[2026-12-31 15:13:10.048] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2728.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2728_myamqxso_1287_au58l","source":"embedded-largest"}
+[2026-12-31 15:13:10.309] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2729.NEF -> 4000x6000 (848 KB, baked=0)
+[2026-12-31 15:13:11.550] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2723_myamqxso_1282_vpxhy | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:11.550] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2729.NEF [4000x6000, 884 KB] via embedded-largest (1243ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2729_myamqxso_1288_rlwp5","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:11.891] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2724_myamqxso_1283_14ckd | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:11.891] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2728.NEF [4000x6000, 1644 KB] via embedded-largest (2011ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2728_myamqxso_1287_au58l","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:11.947] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2728.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2728_myamqxso_1287_au58l","source":"embedded-largest"}
+[2026-12-31 15:13:12.855] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2729.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2729_myamqxso_1288_rlwp5","source":"embedded-largest"}
+[2026-12-31 15:13:13.199] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2730.NEF -> 4000x6000 (852 KB, baked=0)
+[2026-12-31 15:13:13.539] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2732.NEF -> 4000x6000 (845 KB, baked=0)
+[2026-12-31 15:13:13.703] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2732.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2732_myamqxso_1291_g4m54","source":"embedded-largest"}
+[2026-12-31 15:13:13.957] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2731.NEF -> 4000x6000 (852 KB, baked=0)
+[2026-12-31 15:13:13.958] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2733.NEF -> 4000x6000 (1515 KB, baked=0)
+[2026-12-31 15:13:13.996] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2726_myamqxso_1285_8eeh0 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:13.996] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2730.NEF [4000x6000, 891 KB] via embedded-largest (798ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2730_myamqxso_1289_1p73m","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:14.622] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2725_myamqxso_1284_9ik18 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:14.622] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2731.NEF [4000x6000, 894 KB] via embedded-largest (668ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2731_myamqxso_1290_uwycx","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:15.043] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2735.NEF -> 4000x6000 (1263 KB, baked=0)
+[2026-12-31 15:13:15.059] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2735.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2735_myamqxso_1294_h8kxp","source":"embedded-largest"}
+[2026-12-31 15:13:15.234] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2727_myamqxso_1286_g3w71 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:15.234] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2733.NEF [4000x6000, 1944 KB] via embedded-largest (1279ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2733_myamqxso_1292_8ik84","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:15.237] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2735.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2735_myamqxso_1294_h8kxp","source":"embedded-largest"}
+[2026-12-31 15:13:15.360] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2734.NEF -> 4000x6000 (1297 KB, baked=0)
+[2026-12-31 15:13:15.362] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2736.NEF -> 4000x6000 (1126 KB, baked=0)
+[2026-12-31 15:13:16.011] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2734.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2734_myamqxso_1293_7ky69","source":"embedded-largest"}
+[2026-12-31 15:13:16.076] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2734.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2734_myamqxso_1293_7ky69","source":"embedded-largest"}
+[2026-12-31 15:13:16.129] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2729_myamqxso_1288_rlwp5 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:16.129] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2735.NEF [4000x6000, 1587 KB] via embedded-largest (1088ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2735_myamqxso_1294_h8kxp","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:16.323] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2728_myamqxso_1287_au58l | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:16.323] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2732.NEF [4000x6000, 881 KB] via embedded-largest (2785ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2732_myamqxso_1291_g4m54","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:16.665] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2730_myamqxso_1289_1p73m | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:16.665] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2736.NEF [4000x6000, 1376 KB] via embedded-largest (1307ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2736_myamqxso_1295_wp3v1","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:16.897] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2737.NEF -> 4000x6000 (1124 KB, baked=0)
+[2026-12-31 15:13:16.910] [RENDERER] [WARN ] [PREVIEW  ] Loupe image failed to decode for DSC_2737.NEF | blob:file:///fa03ca4d-1118-439f-b1e8-50d3fbfbca6b
+[2026-12-31 15:13:16.914] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2737.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2737_myamqxso_1296_md2qs","source":"embedded-largest"}
+[2026-12-31 15:13:17.310] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2738.NEF -> 6000x4000 (803 KB, baked=1)
+[2026-12-31 15:13:17.317] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2731_myamqxso_1290_uwycx | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:17.317] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2738.NEF [6000x4000, 803 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2738_myamqxso_1297_9yjba","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:19.041] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2732_myamqxso_1291_g4m54 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:19.041] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2737.NEF [4000x6000, 1372 KB] via embedded-largest (2146ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2737_myamqxso_1296_md2qs","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:19.101] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2735_myamqxso_1294_h8kxp | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:19.101] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2734.NEF [4000x6000, 1648 KB] via embedded-largest (3744ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2734_myamqxso_1293_7ky69","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:19.106] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2737.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2737_myamqxso_1296_md2qs","source":"embedded-largest"}
+[2026-12-31 15:13:20.050] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2738.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2738_myamqxso_1297_9yjba","source":"embedded-largest"}
+[2026-12-31 15:13:20.400] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2739.NEF -> 6000x4000 (811 KB, baked=1)
+[2026-12-31 15:13:20.404] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2733_myamqxso_1292_8ik84 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:20.404] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2739.NEF [6000x4000, 811 KB] via embedded-largest (4ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2739_myamqxso_1298_rckyh","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:20.483] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2741.NEF -> 6000x4000 (853 KB, baked=1)
+[2026-12-31 15:13:20.492] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2736_myamqxso_1295_wp3v1 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:20.492] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2741.NEF [6000x4000, 853 KB] via embedded-largest (13ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2741_myamqxso_1300_948ar","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:20.549] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2741.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2741_myamqxso_1300_948ar","source":"embedded-largest"}
+[2026-12-31 15:13:20.703] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2740.NEF -> 6000x4000 (846 KB, baked=1)
+[2026-12-31 15:13:20.709] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2734_myamqxso_1293_7ky69 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:20.709] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2740.NEF [6000x4000, 846 KB] via embedded-largest (7ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2740_myamqxso_1299_iekdi","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:20.704] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2742.NEF -> 6000x4000 (3383 KB, baked=1)
+[2026-12-31 15:13:20.719] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2738_myamqxso_1297_9yjba | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:20.719] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2742.NEF [6000x4000, 3383 KB] via embedded-largest (17ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2742_myamqxso_1301_5kmxa","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:22.507] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2754.NEF -> 4000x6000 (1354 KB, baked=0)
+[2026-12-31 15:13:22.686] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2754.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","source":"embedded-largest"}
+[2026-12-31 15:13:22.944] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2755.NEF -> 4000x6000 (1130 KB, baked=0)
+[2026-12-31 15:13:22.946] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2753.NEF -> 4000x6000 (1335 KB, baked=0)
+[2026-12-31 15:13:24.096] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2737_myamqxso_1296_md2qs | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:24.096] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2755.NEF [4000x6000, 1397 KB] via embedded-largest (1154ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:24.810] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2739_myamqxso_1298_rckyh | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:24.810] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2753.NEF [4000x6000, 1709 KB] via embedded-largest (1868ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2753_myamqxso_1312_dn4xi","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:25.016] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2741_myamqxso_1300_948ar | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:25.016] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2754.NEF [4000x6000, 1741 KB] via embedded-largest (2510ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:25.075] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2754.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","source":"embedded-largest"}
+[2026-12-31 15:13:25.259] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2760.NEF -> 6000x4000 (1231 KB, baked=1)
+[2026-12-31 15:13:25.275] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2740_myamqxso_1299_iekdi | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:25.275] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2760.NEF [6000x4000, 1231 KB] via embedded-largest (17ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2760_myamqxso_1319_ob669","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:25.337] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2760.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2760_myamqxso_1319_ob669","source":"embedded-largest"}
+[2026-12-31 15:13:25.624] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2761.NEF -> 4000x6000 (684 KB, baked=0)
+[2026-12-31 15:13:25.625] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2759.NEF -> 4000x6000 (1175 KB, baked=0)
+[2026-12-31 15:13:26.145] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2742_myamqxso_1301_5kmxa | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:26.145] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2761.NEF [4000x6000, 553 KB] via embedded-largest (522ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2761_myamqxso_1320_h3b99","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:26.345] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:26.345] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2759.NEF [4000x6000, 1441 KB] via embedded-largest (722ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2759_myamqxso_1318_ot1hv","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:26.650] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2758.NEF -> 4000x6000 (1250 KB, baked=0)
+[2026-12-31 15:13:26.814] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2758.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2758_myamqxso_1317_mh17h","source":"embedded-largest"}
+[2026-12-31 15:13:27.031] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2757.NEF -> 4000x6000 (1069 KB, baked=0)
+[2026-12-31 15:13:28.300] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2753_myamqxso_1312_dn4xi | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:28.300] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2757.NEF [4000x6000, 1306 KB] via embedded-largest (1270ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2757_myamqxso_1316_5w6ti","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:30.682] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:30.682] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2758.NEF [4000x6000, 1582 KB] via embedded-largest (4034ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2758_myamqxso_1317_mh17h","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:30.733] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2758.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2758_myamqxso_1317_mh17h","source":"embedded-largest"}
+[2026-12-31 15:13:32.854] [MAIN    ] [INFO ] [RAW      ] raw:readRawForDecode [NEF] DSC_2758.NEF (26.4 MB)
+[2026-12-31 15:13:32.871] [MAIN    ] [INFO ] [RAW      ] raw:readRawForDecode [NEF] DSC_2758.NEF (26.4 MB)
+[2026-12-31 15:13:32.955] [RENDERER] [INFO ] [RAW      ] Starting true RAW demosaic for DSC_2758.NEF
+[2026-12-31 15:13:33.325] [RENDERER] [WARN ] [RAW      ] True RAW demosaic failed for DSC_2758.NEF | AbortError: Aborted during true-raw-demosaic(DSC_2758.NEF)
+[2026-12-31 15:13:38.641] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2757.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2757_myamqxso_1316_5w6ti","source":"embedded-largest"}
+[2026-12-31 15:13:38.742] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2756.NEF -> 4000x6000 (1130 KB, baked=0)
+[2026-12-31 15:13:39.241] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2760_myamqxso_1319_ob669 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:39.241] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2756.NEF [4000x6000, 1395 KB] via embedded-largest (500ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2756_myamqxso_1315_thqly","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:39.353] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2755.NEF -> 4000x6000 (1130 KB, baked=0)
+[2026-12-31 15:13:39.547] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2755.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb","source":"embedded-largest"}
+[2026-12-31 15:13:39.557] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2754.NEF -> 4000x6000 (1354 KB, baked=0)
+[2026-12-31 15:13:40.971] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2761_myamqxso_1320_h3b99 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:40.971] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2754.NEF [4000x6000, 1741 KB] via embedded-largest (1415ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:41.043] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2759_myamqxso_1318_ot1hv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:41.043] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2755.NEF [4000x6000, 1397 KB] via embedded-largest (1692ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:41.090] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2755.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb","source":"embedded-largest"}
+[2026-12-31 15:13:41.337] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2761.NEF -> 4000x6000 (684 KB, baked=0)
+[2026-12-31 15:13:41.544] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2761.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2761_myamqxso_1320_h3b99","source":"embedded-largest"}
+[2026-12-31 15:13:41.551] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2762.NEF -> 4000x6000 (683 KB, baked=0)
+[2026-12-31 15:13:41.560] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2757_myamqxso_1316_5w6ti | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:41.560] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2760.NEF [6000x4000, 1231 KB] via embedded-largest (10ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2760_myamqxso_1319_ob669","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:41.552] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2760.NEF -> 6000x4000 (1231 KB, baked=1)
+[2026-12-31 15:13:41.906] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2765.NEF -> 4000x6000 (682 KB, baked=0)
+[2026-12-31 15:13:41.914] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2765.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2765_myamqxso_1324_fp407","source":"embedded-largest"}
+[2026-12-31 15:13:41.956] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2758_myamqxso_1317_mh17h | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:41.956] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2761.NEF [4000x6000, 553 KB] via embedded-largest (620ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2761_myamqxso_1320_h3b99","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:42.078] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2765.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2765_myamqxso_1324_fp407","source":"embedded-largest"}
+[2026-12-31 15:13:42.345] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2764.NEF -> 4000x6000 (674 KB, baked=0)
+[2026-12-31 15:13:42.346] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2766.NEF -> 4000x6000 (1129 KB, baked=0)
+[2026-12-31 15:13:43.496] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2756_myamqxso_1315_thqly | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:43.496] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2765.NEF [4000x6000, 553 KB] via embedded-largest (1591ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2765_myamqxso_1324_fp407","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:43.521] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2765.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2765_myamqxso_1324_fp407","source":"embedded-largest"}
+[2026-12-31 15:13:44.050] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:44.050] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2764.NEF [4000x6000, 532 KB] via embedded-largest (1707ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2764_myamqxso_1323_htcwp","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:44.052] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2766.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2766_myamqxso_1325_zcaep","source":"embedded-largest"}
+[2026-12-31 15:13:44.315] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:44.315] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2766.NEF [4000x6000, 1384 KB] via embedded-largest (1972ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2766_myamqxso_1325_zcaep","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:44.317] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2767.NEF -> 4000x6000 (1118 KB, baked=0)
+[2026-12-31 15:13:44.350] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2766.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2766_myamqxso_1325_zcaep","source":"embedded-largest"}
+[2026-12-31 15:13:44.569] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2768.NEF -> 4000x6000 (1103 KB, baked=0)
+[2026-12-31 15:13:44.740] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2768.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2768_myamqxsp_1327_f5zgp","source":"embedded-largest"}
+[2026-12-31 15:13:44.866] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2760_myamqxso_1319_ob669 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:44.866] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2762.NEF [4000x6000, 551 KB] via embedded-largest (3317ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2762_myamqxso_1321_tpkal","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:45.113] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2769.NEF -> 6000x4000 (1057 KB, baked=1)
+[2026-12-31 15:13:45.118] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2761_myamqxso_1320_h3b99 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:45.118] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2769.NEF [6000x4000, 1057 KB] via embedded-largest (5ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2769_myamqxsp_1328_0xqfj","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:45.238] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2764_myamqxso_1323_htcwp | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:45.238] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2767.NEF [4000x6000, 1367 KB] via embedded-largest (922ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2767_myamqxsp_1326_ppsb5","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:45.916] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2766_myamqxso_1325_zcaep | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:45.917] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2768.NEF [4000x6000, 1344 KB] via embedded-largest (1350ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2768_myamqxsp_1327_f5zgp","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:45.968] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2768.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2768_myamqxsp_1327_f5zgp","source":"embedded-largest"}
+[2026-12-31 15:13:46.233] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2766.NEF -> 4000x6000 (1129 KB, baked=0)
+[2026-12-31 15:13:46.389] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2766.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2766_myamqxso_1325_zcaep","source":"embedded-largest"}
+[2026-12-31 15:13:46.763] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2765_myamqxso_1324_fp407 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:46.763] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2766.NEF [4000x6000, 1384 KB] via embedded-largest (531ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2766_myamqxso_1325_zcaep","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:46.799] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2766.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2766_myamqxso_1325_zcaep","source":"embedded-largest"}
+[2026-12-31 15:13:46.934] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2765.NEF -> 4000x6000 (682 KB, baked=0)
+[2026-12-31 15:13:47.817] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2776.NEF -> 4000x6000 (882 KB, baked=0)
+[2026-12-31 15:13:48.001] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2776.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2776_myamqxsp_1335_x9btm","source":"embedded-largest"}
+[2026-12-31 15:13:48.258] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2775.NEF -> 6000x4000 (773 KB, baked=1)
+[2026-12-31 15:13:48.279] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2762_myamqxso_1321_tpkal | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:48.279] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2775.NEF [6000x4000, 773 KB] via embedded-largest (22ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2775_myamqxsp_1334_wi8zo","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:48.259] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2777.NEF -> 4000x6000 (860 KB, baked=0)
+[2026-12-31 15:13:48.296] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2769_myamqxsp_1328_0xqfj | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:48.296] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2765.NEF [4000x6000, 553 KB] via embedded-largest (1363ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2765_myamqxso_1324_fp407","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:48.326] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2777.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2777_myamqxsp_1336_go0g3","source":"embedded-largest"}
+[2026-12-31 15:13:48.451] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2777.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2777_myamqxsp_1336_go0g3","source":"embedded-largest"}
+[2026-12-31 15:13:48.626] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2768_myamqxsp_1327_f5zgp | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:48.627] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2776.NEF [4000x6000, 966 KB] via embedded-largest (811ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2776_myamqxsp_1335_x9btm","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:48.711] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2778.NEF -> 6000x4000 (1057 KB, baked=1)
+[2026-12-31 15:13:48.715] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2766_myamqxso_1325_zcaep | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:48.715] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2778.NEF [6000x4000, 1057 KB] via embedded-largest (5ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2778_myamqxsp_1337_8mp15","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:48.863] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2778.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2778_myamqxsp_1337_8mp15","source":"embedded-largest"}
+[2026-12-31 15:13:49.212] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2779.NEF -> 4000x6000 (1143 KB, baked=0)
+[2026-12-31 15:13:50.529] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2767_myamqxsp_1326_ppsb5 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:50.529] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2779.NEF [4000x6000, 1392 KB] via embedded-largest (1321ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:50.647] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2775_myamqxsp_1334_wi8zo | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:50.647] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2777.NEF [4000x6000, 943 KB] via embedded-largest (2390ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2777_myamqxsp_1336_go0g3","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:51.258] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2779.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu","source":"embedded-largest"}
+[2026-12-31 15:13:51.360] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2780.NEF -> 4000x6000 (1253 KB, baked=0)
+[2026-12-31 15:13:51.850] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2784.NEF -> 4000x6000 (1128 KB, baked=0)
+[2026-12-31 15:13:52.068] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2784.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2784_myamqxsp_1343_2hj91","source":"embedded-largest"}
+[2026-12-31 15:13:52.078] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2785.NEF -> 6000x4000 (1457 KB, baked=1)
+[2026-12-31 15:13:52.099] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2765_myamqxso_1324_fp407 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:52.099] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2785.NEF [6000x4000, 1457 KB] via embedded-largest (23ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2785_myamqxsp_1344_jehkx","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:52.080] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2783.NEF -> 4000x6000 (1264 KB, baked=0)
+[2026-12-31 15:13:52.360] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2776_myamqxsp_1335_x9btm | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:52.360] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2780.NEF [4000x6000, 1543 KB] via embedded-largest (1002ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2780_myamqxsp_1339_qiqvd","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:52.618] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2777_myamqxsp_1336_go0g3 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:52.618] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2784.NEF [4000x6000, 1353 KB] via embedded-largest (770ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2784_myamqxsp_1343_2hj91","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:52.655] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2784.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2784_myamqxsp_1343_2hj91","source":"embedded-largest"}
+[2026-12-31 15:13:52.811] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2786.NEF -> 6000x4000 (1535 KB, baked=1)
+[2026-12-31 15:13:52.823] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:52.823] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2786.NEF [6000x4000, 1535 KB] via embedded-largest (13ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2786_myamqxsp_1345_vtpd2","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:52.901] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2778_myamqxsp_1337_8mp15 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:52.901] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2783.NEF [4000x6000, 1561 KB] via embedded-largest (825ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2783_myamqxsp_1342_na7k9","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:52.906] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2786.NEF: 420×280 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2786_myamqxsp_1345_vtpd2","source":"embedded-largest"}
+[2026-12-31 15:13:52.912] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2786.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2786_myamqxsp_1345_vtpd2","source":"embedded-largest"}
+[2026-12-31 15:13:52.983] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2787.NEF -> 6000x4000 (1566 KB, baked=1)
+[2026-12-31 15:13:52.991] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2780_myamqxsp_1339_qiqvd | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:52.991] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2787.NEF [6000x4000, 1566 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2787_myamqxsp_1346_qkr4c","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:53.165] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2785.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2785_myamqxsp_1344_jehkx","source":"embedded-largest"}
+[2026-12-31 15:13:55.529] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2788.NEF -> 6000x4000 (1264 KB, baked=1)
+[2026-12-31 15:13:55.544] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2783_myamqxsp_1342_na7k9 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:55.544] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2788.NEF [6000x4000, 1264 KB] via embedded-largest (16ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2788_myamqxsp_1347_npjbj","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:55.584] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2788.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2788_myamqxsp_1347_npjbj","source":"embedded-largest"}
+[2026-12-31 15:13:55.882] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2789.NEF -> 6000x4000 (1998 KB, baked=1)
+[2026-12-31 15:13:55.888] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2785_myamqxsp_1344_jehkx | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:55.888] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2789.NEF [6000x4000, 1998 KB] via embedded-largest (8ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2789_myamqxsp_1348_cu8a0","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:13:57.433] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2789.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2789_myamqxsp_1348_cu8a0","source":"embedded-largest"}
+[2026-12-31 15:13:57.536] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2790.NEF -> 4000x6000 (2073 KB, baked=0)
+[2026-12-31 15:13:58.045] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2786_myamqxsp_1345_vtpd2 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:58.045] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2790.NEF [4000x6000, 2729 KB] via embedded-largest (512ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2790_myamqxsp_1349_692xg","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:13:58.561] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2790.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2790_myamqxsp_1349_692xg","source":"embedded-largest"}
+[2026-12-31 15:13:58.661] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2791.NEF -> 6000x4000 (1832 KB, baked=1)
+[2026-12-31 15:13:58.667] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2784_myamqxsp_1343_2hj91 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:13:58.667] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2791.NEF [6000x4000, 1832 KB] via embedded-largest (7ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2791_myamqxsp_1350_6ib8a","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:01.265] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2801.NEF -> 6000x4000 (1332 KB, baked=1)
+[2026-12-31 15:14:01.276] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2787_myamqxsp_1346_qkr4c | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:01.276] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2801.NEF [6000x4000, 1332 KB] via embedded-largest (13ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2801_myamqxsp_1360_43i7k","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:01.339] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2801.NEF: 420×280 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2801_myamqxsp_1360_43i7k","source":"embedded-largest"}
+[2026-12-31 15:14:01.342] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2801.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2801_myamqxsp_1360_43i7k","source":"embedded-largest"}
+[2026-12-31 15:14:01.630] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2800.NEF -> 6000x4000 (977 KB, baked=1)
+[2026-12-31 15:14:01.633] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2788_myamqxsp_1347_npjbj | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:01.633] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2800.NEF [6000x4000, 977 KB] via embedded-largest (5ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2800_myamqxsp_1359_6ksls","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:01.631] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2802.NEF -> 6000x4000 (1110 KB, baked=1)
+[2026-12-31 15:14:01.636] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2790_myamqxsp_1349_692xg | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:01.636] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2802.NEF [6000x4000, 1110 KB] via embedded-largest (7ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2802_myamqxsp_1361_6oihv","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:04.339] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2802.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2802_myamqxsp_1361_6oihv","source":"embedded-largest"}
+[2026-12-31 15:14:04.682] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2803.NEF -> 4000x6000 (959 KB, baked=0)
+[2026-12-31 15:14:05.329] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2791_myamqxsp_1350_6ib8a | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:05.329] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2803.NEF [4000x6000, 1091 KB] via embedded-largest (649ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2803_myamqxsp_1362_q89dg","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:07.417] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2805.NEF -> 6000x4000 (715 KB, baked=1)
+[2026-12-31 15:14:07.430] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2789_myamqxsp_1348_cu8a0 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:07.430] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2805.NEF [6000x4000, 715 KB] via embedded-largest (14ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2805_myamqxsp_1364_bho3l","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:07.467] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2805.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2805_myamqxsp_1364_bho3l","source":"embedded-largest"}
+[2026-12-31 15:14:07.637] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2806.NEF -> 6000x4000 (714 KB, baked=1)
+[2026-12-31 15:14:07.641] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2800_myamqxsp_1359_6ksls | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:07.641] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2806.NEF [6000x4000, 714 KB] via embedded-largest (5ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2806_myamqxsp_1365_rzez9","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:07.638] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2804.NEF -> 4000x6000 (942 KB, baked=0)
+[2026-12-31 15:14:08.274] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2802_myamqxsp_1361_6oihv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:08.274] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2804.NEF [4000x6000, 1065 KB] via embedded-largest (638ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2804_myamqxsp_1363_y8g1l","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:08.570] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2809.NEF -> 6000x4000 (717 KB, baked=1)
+[2026-12-31 15:14:08.578] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2801_myamqxsp_1360_43i7k | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:08.578] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2809.NEF [6000x4000, 717 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2809_myamqxsp_1368_lcxsd","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:08.637] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2809.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2809_myamqxsp_1368_lcxsd","source":"embedded-largest"}
+[2026-12-31 15:14:08.933] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2808.NEF -> 6000x4000 (715 KB, baked=1)
+[2026-12-31 15:14:08.935] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2803_myamqxsp_1362_q89dg | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:08.935] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2808.NEF [6000x4000, 715 KB] via embedded-largest (4ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2808_myamqxsp_1367_nw8nz","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:08.934] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2810.NEF -> 6000x4000 (794 KB, baked=1)
+[2026-12-31 15:14:08.937] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2805_myamqxsp_1364_bho3l | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:08.937] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2810.NEF [6000x4000, 794 KB] via embedded-largest (6ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2810_myamqxsp_1369_pfcnc","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:09.892] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2810.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2810_myamqxsp_1369_pfcnc","source":"embedded-largest"}
+[2026-12-31 15:14:10.174] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2811.NEF -> 6000x4000 (762 KB, baked=1)
+[2026-12-31 15:14:10.177] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2806_myamqxsp_1365_rzez9 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:10.177] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2811.NEF [6000x4000, 762 KB] via embedded-largest (4ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2811_myamqxsp_1370_2ro0b","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:10.994] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2815.NEF -> 4000x6000 (1010 KB, baked=0)
+[2026-12-31 15:14:11.193] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2815.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2815_myamqxsp_1374_0vk24","source":"embedded-largest"}
+[2026-12-31 15:14:11.305] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2816.NEF -> 4000x6000 (906 KB, baked=0)
+[2026-12-31 15:14:11.307] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2814.NEF -> 4000x6000 (896 KB, baked=0)
+[2026-12-31 15:14:13.850] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2804_myamqxsp_1363_y8g1l | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:13.850] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2816.NEF [4000x6000, 983 KB] via embedded-largest (2547ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2816_myamqxsp_1375_puesh","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:14.068] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2808_myamqxsp_1367_nw8nz | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:14.068] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2814.NEF [4000x6000, 999 KB] via embedded-largest (2765ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2814_myamqxsp_1373_gxpmv","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:14.784] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2810_myamqxsp_1369_pfcnc | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:14.784] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2815.NEF [4000x6000, 1184 KB] via embedded-largest (3792ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2815_myamqxsp_1374_0vk24","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:14.834] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2815.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2815_myamqxsp_1374_0vk24","source":"embedded-largest"}
+[2026-12-31 15:14:16.279] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2816.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2816_myamqxsp_1375_puesh","source":"embedded-largest"}
+[2026-12-31 15:14:16.387] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2817.NEF -> 4000x6000 (900 KB, baked=0)
+[2026-12-31 15:14:16.971] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2809_myamqxsp_1368_lcxsd | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:16.971] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2817.NEF [4000x6000, 969 KB] via embedded-largest (585ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2817_myamqxsp_1376_94on2","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:17.429] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2815.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2815_myamqxsp_1374_0vk24","source":"embedded-largest"}
+[2026-12-31 15:14:18.146] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2810.NEF -> 6000x4000 (794 KB, baked=1)
+[2026-12-31 15:14:18.154] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2811_myamqxsp_1370_2ro0b | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:18.154] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2810.NEF [6000x4000, 794 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2810_myamqxsp_1369_pfcnc","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:18.205] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2810.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2810_myamqxsp_1369_pfcnc","source":"embedded-largest"}
+[2026-12-31 15:14:18.295] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2809.NEF -> 6000x4000 (717 KB, baked=1)
+[2026-12-31 15:14:18.298] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2817_myamqxsp_1376_94on2 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:18.298] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2809.NEF [6000x4000, 717 KB] via embedded-largest (4ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2809_myamqxsp_1368_lcxsd","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:18.296] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2811.NEF -> 6000x4000 (762 KB, baked=1)
+[2026-12-31 15:14:18.300] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2815_myamqxsp_1374_0vk24 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:18.300] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2811.NEF [6000x4000, 762 KB] via embedded-largest (6ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2811_myamqxsp_1370_2ro0b","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:14:22.289] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2816.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2816_myamqxsp_1375_puesh","source":"embedded-largest"}
+[2026-12-31 15:14:22.392] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2815.NEF -> 4000x6000 (1010 KB, baked=0)
+[2026-12-31 15:14:22.394] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2817.NEF -> 4000x6000 (900 KB, baked=0)
+[2026-12-31 15:14:22.822] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2817.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2817_myamqxsp_1376_94on2","source":"embedded-largest"}
+[2026-12-31 15:14:22.919] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2814_myamqxsp_1373_gxpmv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:22.919] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2815.NEF [4000x6000, 1184 KB] via embedded-largest (529ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2815_myamqxsp_1374_0vk24","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:23.518] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2810_myamqxsp_1369_pfcnc | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:23.518] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2817.NEF [4000x6000, 969 KB] via embedded-largest (1128ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2817_myamqxsp_1376_94on2","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:23.548] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2817.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2817_myamqxsp_1376_94on2","source":"embedded-largest"}
+[2026-12-31 15:14:23.693] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2816.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2816_myamqxsp_1375_puesh","source":"embedded-largest"}
+[2026-12-31 15:14:28.045] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2754.NEF -> 4000x6000 (1354 KB, baked=0)
+[2026-12-31 15:14:28.193] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2754.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","source":"embedded-largest"}
+[2026-12-31 15:14:28.763] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2755.NEF -> 4000x6000 (1130 KB, baked=0)
+[2026-12-31 15:14:28.765] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2753.NEF -> 4000x6000 (1335 KB, baked=0)
+[2026-12-31 15:14:29.736] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2811_myamqxsp_1370_2ro0b | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:29.737] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2754.NEF [4000x6000, 1741 KB] via embedded-largest (1694ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:29.793] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2754.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","source":"embedded-largest"}
+[2026-12-31 15:14:29.999] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2809_myamqxsp_1368_lcxsd | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:29.999] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2753.NEF [4000x6000, 1709 KB] via embedded-largest (1238ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2753_myamqxso_1312_dn4xi","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:30.842] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2816_myamqxsp_1375_puesh | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:30.842] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2755.NEF [4000x6000, 1397 KB] via embedded-largest (2082ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:31.956] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2776.NEF -> 4000x6000 (882 KB, baked=0)
+[2026-12-31 15:14:32.797] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2817_myamqxsp_1376_94on2 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:32.797] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2776.NEF [4000x6000, 966 KB] via embedded-largest (843ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2776_myamqxsp_1335_x9btm","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:33.597] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2758.NEF -> 4000x6000 (1250 KB, baked=0)
+[2026-12-31 15:14:33.675] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2758.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2758_myamqxso_1317_mh17h","source":"embedded-largest"}
+[2026-12-31 15:14:33.849] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2732.NEF -> 4000x6000 (845 KB, baked=0)
+[2026-12-31 15:14:33.850] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2759.NEF -> 4000x6000 (1175 KB, baked=0)
+[2026-12-31 15:14:35.019] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2815_myamqxsp_1374_0vk24 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:35.019] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2758.NEF [4000x6000, 1582 KB] via embedded-largest (1425ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2758_myamqxso_1317_mh17h","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:35.089] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2758.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2758_myamqxso_1317_mh17h","source":"embedded-largest"}
+[2026-12-31 15:14:36.628] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:36.628] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2732.NEF [4000x6000, 881 KB] via embedded-largest (2781ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2732_myamqxso_1291_g4m54","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:37.843] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:37.843] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2759.NEF [4000x6000, 1441 KB] via embedded-largest (3996ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2759_myamqxso_1318_ot1hv","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:40.144] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2776.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2776_myamqxsp_1335_x9btm","source":"embedded-largest"}
+[2026-12-31 15:14:40.542] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2777.NEF -> 4000x6000 (860 KB, baked=0)
+[2026-12-31 15:14:40.543] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2725.NEF -> 4000x6000 (1100 KB, baked=0)
+[2026-12-31 15:14:41.154] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2765.NEF -> 4000x6000 (682 KB, baked=0)
+[2026-12-31 15:14:42.030] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2753_myamqxso_1312_dn4xi | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:42.030] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2777.NEF [4000x6000, 943 KB] via embedded-largest (1490ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2777_myamqxsp_1336_go0g3","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:42.824] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2758_myamqxso_1317_mh17h | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:42.824] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2725.NEF [4000x6000, 1311 KB] via embedded-largest (2283ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2725_myamqxso_1284_9ik18","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:43.048] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2759_myamqxso_1318_ot1hv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:43.048] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2765.NEF [4000x6000, 553 KB] via embedded-largest (1896ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2765_myamqxso_1324_fp407","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:45.960] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2768.NEF -> 4000x6000 (1103 KB, baked=0)
+[2026-12-31 15:14:47.232] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2779.NEF -> 4000x6000 (1143 KB, baked=0)
+[2026-12-31 15:14:47.317] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2779.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu","source":"embedded-largest"}
+[2026-12-31 15:14:47.484] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2780.NEF -> 4000x6000 (1253 KB, baked=0)
+[2026-12-31 15:14:47.929] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2732_myamqxso_1291_g4m54 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:47.929] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2779.NEF [4000x6000, 1392 KB] via embedded-largest (698ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:47.980] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2779.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu","source":"embedded-largest"}
+[2026-12-31 15:14:48.227] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2776_myamqxsp_1335_x9btm | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:48.227] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2768.NEF [4000x6000, 1344 KB] via embedded-largest (2268ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2768_myamqxsp_1327_f5zgp","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:14:50.612] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2725_myamqxso_1284_9ik18 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:14:50.612] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2780.NEF [4000x6000, 1543 KB] via embedded-largest (3130ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2780_myamqxsp_1339_qiqvd","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:15:18.490] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2778.NEF -> 6000x4000 (1057 KB, baked=1)
+[2026-12-31 15:15:18.494] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2765_myamqxso_1324_fp407 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:15:18.494] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2778.NEF [6000x4000, 1057 KB] via embedded-largest (6ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2778_myamqxsp_1337_8mp15","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:16:25.409] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2777_myamqxsp_1336_go0g3 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:16:25.409] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:16:25.409] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2768_myamqxsp_1327_f5zgp | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:16:25.409] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2780_myamqxsp_1339_qiqvd | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:16:25.409] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2778_myamqxsp_1337_8mp15 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:16:25.409] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0868_myamqxsm_206_s9xup | {"source":"libraw-wasm","ownedUrl":true}
+[2026-12-31 15:16:25.471] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2779.NEF -> 4000x6000 (1143 KB, baked=0)
+[2026-12-31 15:16:25.515] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2779.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu","source":"direct"}
+[2026-12-31 15:16:25.824] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2778.NEF -> 6000x4000 (1057 KB, baked=1)
+[2026-12-31 15:16:25.844] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2778.NEF [6000x4000, 1057 KB] via embedded-largest (22ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2778_myamqxsp_1337_8mp15","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:16:25.826] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2780.NEF -> 4000x6000 (1253 KB, baked=0)
+[2026-12-31 15:16:27.361] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2780.NEF [4000x6000, 1543 KB] via embedded-largest (1539ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2780_myamqxsp_1339_qiqvd","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:16:27.430] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2779.NEF [4000x6000, 1392 KB] via embedded-largest (1967ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:16:27.477] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2779.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu","source":"embedded-largest"}
+[2026-12-31 15:16:51.595] [MAIN    ] [INFO ] [IMPORT   ] fs:scanDirectory completed (1983 files) | I:\Raw files\Heaven's breeze
+[2026-12-31 15:16:51.619] [RENDERER] [INFO ] [IMPORT   ] Ingesting 1376 paired asset(s) from "Heaven's breeze" | {"mode":"resync","shouldResync":true,"shouldAppend":false,"existingCount":1534}
+[2026-12-31 15:17:05.749] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2805.NEF -> 6000x4000 (715 KB, baked=1)
+[2026-12-31 15:17:05.761] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2805.NEF [6000x4000, 715 KB] via embedded-largest (13ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2805_myamqxsp_1364_bho3l","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:17:05.808] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2805.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2805_myamqxsp_1364_bho3l","source":"embedded-largest"}
+[2026-12-31 15:17:05.867] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2806.NEF -> 6000x4000 (714 KB, baked=1)
+[2026-12-31 15:17:05.871] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2806.NEF [6000x4000, 714 KB] via embedded-largest (5ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2806_myamqxsp_1365_rzez9","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:17:05.868] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2760.NEF -> 6000x4000 (1231 KB, baked=1)
+[2026-12-31 15:17:05.874] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2779_myamqxsp_1338_2nimu | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:05.874] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2760.NEF [6000x4000, 1231 KB] via embedded-largest (8ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2760_myamqxso_1319_ob669","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:17:07.060] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2802.NEF -> 6000x4000 (1110 KB, baked=1)
+[2026-12-31 15:17:07.068] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2780_myamqxsp_1339_qiqvd | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:07.068] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2802.NEF [6000x4000, 1110 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2802_myamqxsp_1361_6oihv","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:17:07.470] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2802.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2802_myamqxsp_1361_6oihv","source":"embedded-largest"}
+[2026-12-31 15:17:07.575] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2801.NEF -> 6000x4000 (1332 KB, baked=1)
+[2026-12-31 15:17:07.583] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2778_myamqxsp_1337_8mp15 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:07.583] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2801.NEF [6000x4000, 1332 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2801_myamqxsp_1360_43i7k","width":6000,"height":4000,"source":"embedded-largest"}
+[2026-12-31 15:17:10.256] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2805.NEF: 6000×4000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2805_myamqxsp_1364_bho3l","source":"embedded-largest"}
+[2026-12-31 15:17:11.436] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2804.NEF -> 4000x6000 (942 KB, baked=0)
+[2026-12-31 15:17:13.150] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2760_myamqxso_1319_ob669 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:13.150] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2804.NEF [4000x6000, 1065 KB] via embedded-largest (1715ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2804_myamqxsp_1363_y8g1l","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:17:13.732] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2754.NEF -> 4000x6000 (1354 KB, baked=0)
+[2026-12-31 15:17:13.884] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2754.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","source":"embedded-largest"}
+[2026-12-31 15:17:15.702] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2755.NEF -> 4000x6000 (1130 KB, baked=0)
+[2026-12-31 15:17:15.703] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_2753.NEF -> 4000x6000 (1335 KB, baked=0)
+[2026-12-31 15:17:16.139] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2801_myamqxsp_1360_43i7k | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:16.139] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2754.NEF [4000x6000, 1741 KB] via embedded-largest (2409ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:17:16.188] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_2754.NEF: 4000×6000 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0","source":"embedded-largest"}
+[2026-12-31 15:17:17.008] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0755.NEF -> 6016x4016 (884 KB, baked=1)
+[2026-12-31 15:17:17.032] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2805_myamqxsp_1364_bho3l | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:17.032] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0755.NEF [6016x4016, 884 KB] via embedded-largest (32ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0755_myamqxsm_94_5ew0f","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:17.046] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0758.NEF -> 6016x4016 (1090 KB, baked=1)
+[2026-12-31 15:17:17.056] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2802_myamqxsp_1361_6oihv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:17.056] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0758.NEF [6016x4016, 1090 KB] via embedded-largest (16ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:17.127] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0758.NEF: 420×280 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn","source":"embedded-largest"}
+[2026-12-31 15:17:17.147] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0758.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn","source":"embedded-largest"}
+[2026-12-31 15:17:17.500] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0757.NEF -> 6016x4016 (1408 KB, baked=1)
+[2026-12-31 15:17:17.511] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2806_myamqxsp_1365_rzez9 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:17.511] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0757.NEF [6016x4016, 1408 KB] via embedded-largest (288ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0757_myamqxsm_96_ugcwg","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:17.519] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2804_myamqxsp_1363_y8g1l | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:17.519] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0759.NEF [6016x4016, 667 KB] via embedded-largest (296ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0759_myamqxsm_98_giqkf","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:17.506] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0759.NEF -> 6016x4016 (667 KB, baked=1)
+[2026-12-31 15:17:17.544] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0762.NEF -> 6016x4016 (643 KB, baked=1)
+[2026-12-31 15:17:17.557] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2754_myamqxso_1313_kgdj0 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:17.557] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0762.NEF [6016x4016, 643 KB] via embedded-largest (19ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:17.634] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0762.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma","source":"embedded-largest"}
+[2026-12-31 15:17:17.645] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0763.NEF -> 4016x6016 (644 KB, baked=0)
+[2026-12-31 15:17:17.844] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0769.NEF -> 6016x4016 (721 KB, baked=1)
+[2026-12-31 15:17:17.868] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0755_myamqxsm_94_5ew0f | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:17.868] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0769.NEF [6016x4016, 721 KB] via embedded-largest (32ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:17.909] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0769.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly","source":"embedded-largest"}
+[2026-12-31 15:17:17.984] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0768.NEF -> 4016x6016 (633 KB, baked=0)
+[2026-12-31 15:17:17.985] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0770.NEF -> 4016x6016 (1241 KB, baked=0)
+[2026-12-31 15:17:18.295] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0763.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0763_myamqxsm_102_fwirw","source":"embedded-largest"}
+[2026-12-31 15:17:18.348] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0760.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0760_myamqxsm_99_wb8s0","source":"embedded-largest"}
+[2026-12-31 15:17:18.349] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0760.NEF -> 6016x4016 (662 KB, baked=1)
+[2026-12-31 15:17:18.360] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:18.360] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0760.NEF [6016x4016, 662 KB] via embedded-largest (18ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0760_myamqxsm_99_wb8s0","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:18.407] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0760.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0760_myamqxsm_99_wb8s0","source":"embedded-largest"}
+[2026-12-31 15:17:18.486] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0761.NEF -> 6016x4016 (666 KB, baked=1)
+[2026-12-31 15:17:18.501] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0757_myamqxsm_96_ugcwg | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:18.501] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0761.NEF [6016x4016, 666 KB] via embedded-largest (23ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:18.797] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0757.NEF -> 6016x4016 (1408 KB, baked=1)
+[2026-12-31 15:17:18.816] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:18.816] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0757.NEF [6016x4016, 1408 KB] via embedded-largest (19ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0757_myamqxsm_96_ugcwg","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:18.872] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0757.NEF: 420×280 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0757_myamqxsm_96_ugcwg","source":"embedded-largest"}
+[2026-12-31 15:17:18.895] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0757.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0757_myamqxsm_96_ugcwg","source":"embedded-largest"}
+[2026-12-31 15:17:18.907] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0756.NEF -> 6016x4016 (819 KB, baked=1)
+[2026-12-31 15:17:18.912] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:18.912] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0756.NEF [6016x4016, 819 KB] via embedded-largest (7ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0756_myamqxsm_95_xgl6r","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:18.909] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0758.NEF -> 6016x4016 (1090 KB, baked=1)
+[2026-12-31 15:17:18.915] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0760_myamqxsm_99_wb8s0 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:18.915] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0758.NEF [6016x4016, 1090 KB] via embedded-largest (10ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:19.028] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0759_myamqxsm_98_giqkf | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:19.028] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2753.NEF [4000x6000, 1709 KB] via embedded-largest (3328ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2753_myamqxso_1312_dn4xi","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:17:19.095] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:19.095] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_2755.NEF [4000x6000, 1397 KB] via embedded-largest (3395ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb","width":4000,"height":6000,"source":"embedded-largest"}
+[2026-12-31 15:17:19.335] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0757_myamqxsm_96_ugcwg | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:19.335] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0763.NEF [4016x6016, 460 KB] via embedded-largest (1698ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0763_myamqxsm_102_fwirw","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:19.585] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0756_myamqxsm_95_xgl6r | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:19.586] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0768.NEF [4016x6016, 434 KB] via embedded-largest (1610ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0768_myamqxsm_107_oz7wv","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:19.649] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0756.NEF -> 6016x4016 (819 KB, baked=1)
+[2026-12-31 15:17:19.663] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:19.663] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0756.NEF [6016x4016, 819 KB] via embedded-largest (17ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0756_myamqxsm_95_xgl6r","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:19.726] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0756.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0756_myamqxsm_95_xgl6r","source":"embedded-largest"}
+[2026-12-31 15:17:19.776] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0755.NEF -> 6016x4016 (884 KB, baked=1)
+[2026-12-31 15:17:19.790] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2753_myamqxso_1312_dn4xi | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:19.790] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0755.NEF [6016x4016, 884 KB] via embedded-largest (16ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0755_myamqxsm_94_5ew0f","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:19.793] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_2755_myamqxso_1314_6rufb | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:19.793] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0757.NEF [6016x4016, 1408 KB] via embedded-largest (19ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0757_myamqxsm_96_ugcwg","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:19.778] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0757.NEF -> 6016x4016 (1408 KB, baked=1)
+[2026-12-31 15:17:19.847] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0755.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0755_myamqxsm_94_5ew0f","source":"embedded-largest"}
+[2026-12-31 15:17:20.021] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0754.NEF -> 6016x4016 (1164 KB, baked=1)
+[2026-12-31 15:17:20.026] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0763_myamqxsm_102_fwirw | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:20.026] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0754.NEF [6016x4016, 1164 KB] via embedded-largest (76ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0754_myamqxsm_93_wie4c","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:20.405] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0758.NEF -> 6016x4016 (1090 KB, baked=1)
+[2026-12-31 15:17:20.420] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0768_myamqxsm_107_oz7wv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:20.420] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0758.NEF [6016x4016, 1090 KB] via embedded-largest (16ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:20.490] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0758.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn","source":"embedded-largest"}
+[2026-12-31 15:17:20.540] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0759.NEF -> 6016x4016 (667 KB, baked=1)
+[2026-12-31 15:17:20.548] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0755_myamqxsm_94_5ew0f | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:20.548] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0759.NEF [6016x4016, 667 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0759_myamqxsm_98_giqkf","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:20.616] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0662.NEF -> 4016x6016 (1070 KB, baked=0)
+[2026-12-31 15:17:20.792] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0662.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0662_myamqxsm_1_yo3et","source":"embedded-largest"}
+[2026-12-31 15:17:20.841] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0756_myamqxsm_95_xgl6r | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:20.841] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0770.NEF [4016x6016, 1474 KB] via embedded-largest (2866ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0770_myamqxsm_109_0y8ii","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:21.004] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0754_myamqxsm_93_wie4c | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:21.004] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0662.NEF [4016x6016, 1204 KB] via embedded-largest (388ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0662_myamqxsm_1_yo3et","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:21.057] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0662.NEF: 4016×6016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0662_myamqxsm_1_yo3et","source":"embedded-largest"}
+[2026-12-31 15:17:21.179] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0758.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn","source":"embedded-largest"}
+[2026-12-31 15:17:21.301] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0761.NEF -> 6016x4016 (666 KB, baked=1)
+[2026-12-31 15:17:21.313] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0757_myamqxsm_96_ugcwg | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:21.313] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0761.NEF [6016x4016, 666 KB] via embedded-largest (13ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:21.329] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0762.NEF -> 6016x4016 (643 KB, baked=1)
+[2026-12-31 15:17:21.347] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0759_myamqxsm_98_giqkf | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:21.347] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0762.NEF [6016x4016, 643 KB] via embedded-largest (19ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:21.410] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0763.NEF -> 4016x6016 (644 KB, baked=0)
+[2026-12-31 15:17:21.606] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0769.NEF -> 6016x4016 (721 KB, baked=1)
+[2026-12-31 15:17:21.616] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0770_myamqxsm_109_0y8ii | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:21.616] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0769.NEF [6016x4016, 721 KB] via embedded-largest (11ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:21.622] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0764.NEF -> 4016x6016 (638 KB, baked=0)
+[2026-12-31 15:17:21.818] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0769.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly","source":"embedded-largest"}
+[2026-12-31 15:17:21.832] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0768.NEF -> 4016x6016 (633 KB, baked=0)
+[2026-12-31 15:17:21.833] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0770.NEF -> 4016x6016 (1241 KB, baked=0)
+[2026-12-31 15:17:22.227] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0662_myamqxsm_1_yo3et | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:22.227] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0763.NEF [4016x6016, 460 KB] via embedded-largest (818ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0763_myamqxsm_102_fwirw","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:22.326] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:22.326] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0764.NEF [4016x6016, 447 KB] via embedded-largest (738ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0764_myamqxsm_103_ysmnx","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:22.455] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:22.455] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0768.NEF [4016x6016, 434 KB] via embedded-largest (626ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0768_myamqxsm_107_oz7wv","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:22.593] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:22.593] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0770.NEF [4016x6016, 1474 KB] via embedded-largest (764ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0770_myamqxsm_109_0y8ii","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:22.879] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0764.NEF: 4016×6016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0764_myamqxsm_103_ysmnx","source":"embedded-largest"}
+[2026-12-31 15:17:22.965] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0763.NEF: 4016×6016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0763_myamqxsm_102_fwirw","source":"embedded-largest"}
+[2026-12-31 15:17:23.053] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0762.NEF -> 6016x4016 (643 KB, baked=1)
+[2026-12-31 15:17:23.061] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:23.061] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0762.NEF [6016x4016, 643 KB] via embedded-largest (9ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:23.271] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0762.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma","source":"embedded-largest"}
+[2026-12-31 15:17:23.380] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0761.NEF -> 6016x4016 (666 KB, baked=1)
+[2026-12-31 15:17:23.383] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0768_myamqxsm_107_oz7wv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:23.383] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0761.NEF [6016x4016, 666 KB] via embedded-largest (4ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:23.444] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0759.NEF -> 6016x4016 (667 KB, baked=1)
+[2026-12-31 15:17:23.465] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0770_myamqxsm_109_0y8ii | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:23.465] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0759.NEF [6016x4016, 667 KB] via embedded-largest (21ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0759_myamqxsm_98_giqkf","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:23.527] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0759.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0759_myamqxsm_98_giqkf","source":"embedded-largest"}
+[2026-12-31 15:17:23.577] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0760.NEF -> 6016x4016 (662 KB, baked=1)
+[2026-12-31 15:17:23.582] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0764_myamqxsm_103_ysmnx | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:23.582] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0760.NEF [6016x4016, 662 KB] via embedded-largest (7ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0760_myamqxsm_99_wb8s0","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:23.588] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:23.588] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0758.NEF [6016x4016, 1090 KB] via embedded-largest (12ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:23.578] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0758.NEF -> 6016x4016 (1090 KB, baked=1)
+[2026-12-31 15:17:24.056] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0762.NEF -> 6016x4016 (643 KB, baked=1)
+[2026-12-31 15:17:24.068] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0763_myamqxsm_102_fwirw | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:24.068] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0762.NEF [6016x4016, 643 KB] via embedded-largest (12ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:24.100] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0763.NEF -> 4016x6016 (644 KB, baked=0)
+[2026-12-31 15:17:24.166] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0764.NEF -> 4016x6016 (638 KB, baked=0)
+[2026-12-31 15:17:24.295] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:24.295] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0769.NEF [6016x4016, 721 KB] via embedded-largest (116ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:24.180] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0769.NEF -> 6016x4016 (721 KB, baked=1)
+[2026-12-31 15:17:24.303] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0769.NEF: 420×280 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly","source":"embedded-largest"}
+[2026-12-31 15:17:24.340] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0768.NEF -> 4016x6016 (633 KB, baked=0)
+[2026-12-31 15:17:24.341] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0770.NEF -> 4016x6016 (1241 KB, baked=0)
+[2026-12-31 15:17:24.470] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0769.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly","source":"embedded-largest"}
+[2026-12-31 15:17:25.359] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0759_myamqxsm_98_giqkf | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:25.359] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0764.NEF [4016x6016, 447 KB] via embedded-largest (1194ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0764_myamqxsm_103_ysmnx","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:25.472] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0760_myamqxsm_99_wb8s0 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:25.472] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0763.NEF [4016x6016, 460 KB] via embedded-largest (1373ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0763_myamqxsm_102_fwirw","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:25.590] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0758_myamqxsm_97_v6zkn | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:25.590] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0768.NEF [4016x6016, 434 KB] via embedded-largest (1252ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0768_myamqxsm_107_oz7wv","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:25.730] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:25.730] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0770.NEF [4016x6016, 1474 KB] via embedded-largest (1393ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0770_myamqxsm_109_0y8ii","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:26.317] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0768.NEF: 4016×6016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0768_myamqxsm_107_oz7wv","source":"embedded-largest"}
+[2026-12-31 15:17:26.335] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0762.NEF -> 6016x4016 (643 KB, baked=1)
+[2026-12-31 15:17:26.338] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0769_myamqxsm_108_y9gly | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:26.338] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0762.NEF [6016x4016, 643 KB] via embedded-largest (4ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:26.403] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0761.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5","source":"embedded-largest"}
+[2026-12-31 15:17:26.391] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0761.NEF -> 6016x4016 (666 KB, baked=1)
+[2026-12-31 15:17:26.414] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0764_myamqxsm_103_ysmnx | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:26.414] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0761.NEF [6016x4016, 666 KB] via embedded-largest (25ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:26.446] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0761.NEF: 6016×4016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5","source":"embedded-largest"}
+[2026-12-31 15:17:26.502] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0760.NEF -> 6016x4016 (662 KB, baked=1)
+[2026-12-31 15:17:26.508] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0763_myamqxsm_102_fwirw | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:26.508] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0760.NEF [6016x4016, 662 KB] via embedded-largest (7ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0760_myamqxsm_99_wb8s0","width":6016,"height":4016,"source":"embedded-largest"}
+[2026-12-31 15:17:27.268] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0662.NEF -> 4016x6016 (1070 KB, baked=0)
+[2026-12-31 15:17:27.343] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0662.NEF: 280×420 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0662_myamqxsm_1_yo3et","source":"embedded-largest"}
+[2026-12-31 15:17:27.615] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0770_myamqxsm_109_0y8ii | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:17:27.615] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0662.NEF [4016x6016, 1204 KB] via embedded-largest (349ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0662_myamqxsm_1_yo3et","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:17:27.647] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0662.NEF: 4016×6016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0662_myamqxsm_1_yo3et","source":"embedded-largest"}
+[2026-12-31 15:29:43.002] [RENDERER] [INFO ] [PREVIEW  ] Starting preview extraction batch (1540 photos)
+[2026-12-31 15:29:43.057] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0768_myamqxsm_107_oz7wv | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:29:43.057] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0662.jpg [native] via original-file (0ms) | {"photoId":"exp_1798718382993_1_4t5wl","width":0,"height":0,"source":"original-file"}
+[2026-12-31 15:29:43.151] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0662.jpg: 280×420 | {"photoId":"exp_1798718382993_1_4t5wl","source":"original-file"}
+[2026-12-31 15:29:45.642] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0662.NEF -> 4016x6016 (1070 KB, baked=0)
+[2026-12-31 15:29:47.737] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0761_myamqxsm_100_baly5 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:29:47.737] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0662.NEF [4016x6016, 1204 KB] via embedded-largest (2096ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0662_myamqxsm_1_yo3et","width":4016,"height":6016,"source":"embedded-largest"}
+[2026-12-31 15:29:55.632] [RENDERER] [INFO ] [PREVIEW  ] Preview extraction batch complete (1540/1540 ok, 0 failed)
+[2026-12-31 15:30:03.012] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0762_myamqxsm_101_ijcma | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:30:03.012] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0663.jpg [native] via original-file (0ms) | {"photoId":"exp_1798718382993_3_2hfoq","width":0,"height":0,"source":"original-file"}
+[2026-12-31 15:30:05.525] [RENDERER] [INFO ] [PREVIEW  ] Loupe decoded DSC_0662.NEF: 4016×6016 | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0662_myamqxsm_1_yo3et","source":"embedded-largest"}
+[2026-12-31 15:30:05.619] [MAIN    ] [INFO ] [PREVIEW  ] raw:getFullResPreview [NEF] DSC_0663.NEF -> 6016x4016 (1173 KB, baked=1)
+[2026-12-31 15:30:05.623] [RENDERER] [DEBUG] [PREVIEW  ] LRU evicted full-res preview for asset_i__raw_files_heaven_s_breeze_DSC_0760_myamqxsm_99_wb8s0 | {"source":"embedded-largest","ownedUrl":true}
+[2026-12-31 15:30:05.623] [RENDERER] [INFO ] [PREVIEW  ] Full-res DSC_0663.NEF [6016x4016, 1173 KB] via embedded-largest (6ms) | {"photoId":"asset_i__raw_files_heaven_s_breeze_DSC_0663_myamqxsm_2_8raad","width":6016,"height":4016,"source":"embedded-largest"}

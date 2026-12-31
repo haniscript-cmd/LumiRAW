@@ -43,6 +43,7 @@ import {
   getActiveDraggedFolderId,
   getActiveDraggedPhotoIds,
   hasPhotoDragPayload,
+  isShiftActiveOrRecent,
   markInternalDragActive,
   PHOTO_DRAG_MIME,
   setActiveDraggedFolderId,
@@ -202,7 +203,7 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
   const [newVirtualName, setNewVirtualName] = useState('');
   const [internalRenamingId, setInternalRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
-  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [photoLimits, setPhotoLimits] = useState<Record<string, number>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [dropState, setDropState] = useState<{ sourceId: string; mode: 'move' | 'copy' } | null>(null);
@@ -252,10 +253,10 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
     if (creatingNestedUnderId) {
       setCreatingVirtualParentId(creatingNestedUnderId);
       setNewVirtualName('');
-      setCollapsedIds((prev) => {
-        if (!prev.has(creatingNestedUnderId)) return prev;
+      setExpandedIds((prev) => {
+        if (prev.has(creatingNestedUnderId)) return prev;
         const next = new Set(prev);
-        next.delete(creatingNestedUnderId);
+        next.add(creatingNestedUnderId);
         return next;
       });
     }
@@ -418,16 +419,16 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
       const seen = new Set<string>([src.id]);
       while (parentId && !seen.has(parentId)) {
         seen.add(parentId);
-        if (!searchVisibility && collapsedIds.has(parentId)) return true;
+        if (!searchVisibility && !expandedIds.has(parentId)) return true;
         parentId = byId.get(parentId)?.parentSourceId;
       }
       return false;
     };
     return ordered.filter((node) => !isHidden(node.source)).map((n) => n.source.id);
-  }, [ordered, treeSources, collapsedIds, searchVisibility]);
+  }, [ordered, treeSources, expandedIds, searchVisibility]);
 
   const toggleNodeCollapsed = (id: string) => {
-    setCollapsedIds((prev) => {
+    setExpandedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -437,7 +438,7 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
 
   const handleRowClick = (e: React.MouseEvent, sourceId: string) => {
     const isToggle = e.ctrlKey || e.metaKey;
-    const isRange = e.shiftKey;
+    const isRange = isShiftActiveOrRecent(e);
 
     if (isRange) {
       const anchor = anchorIdRef.current || effectiveSelectedIds[effectiveSelectedIds.length - 1] || sourceId;
@@ -531,7 +532,7 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
     const isSelected = selectedSet.has(source.id);
     const isCollapsed = isSearchActive
       ? !(searchVisibility?.autoExpandIds.has(source.id) ?? false)
-      : collapsedIds.has(source.id);
+      : !expandedIds.has(source.id);
     const isOffline = !isVirtual && Boolean(offlineSourceIds?.has(source.id));
     const isUnseen = Boolean(unseenSourceIds?.has(source.id));
     const activeDrop = dropState?.sourceId === source.id ? dropState : null;
@@ -656,10 +657,10 @@ export const FolderTreePanel: React.FC<FolderTreePanelProps> = React.memo(({
               setDraggedFolderId(null);
               setFolderDropState(null);
               if (check.allowed) {
-                setCollapsedIds((prev) => {
-                  if (!prev.has(source.id)) return prev;
+                setExpandedIds((prev) => {
+                  if (prev.has(source.id)) return prev;
                   const next = new Set(prev);
-                  next.delete(source.id);
+                  next.add(source.id);
                   return next;
                 });
                 onMoveFolder(folderId, source.id);

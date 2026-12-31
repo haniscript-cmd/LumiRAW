@@ -1342,7 +1342,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     className="h-8 px-2.5 rounded-lg bg-[#0F1012] border border-neutral-700/80 text-xs text-neutral-100 focus:outline-none focus:border-amber-500/70"
                   >
                     <option value="grid">Standard Grid</option>
-                    <option value="justified">Lightroom Justified</option>
+                    <option value="justified">Justified</option>
                     <option value="list">Explorer List</option>
                   </select>
                 </div>
@@ -1399,7 +1399,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <ToggleRow
                   label="Show hover info in Justified view"
-                  description="Display index, format, focal length, and quick actions when hovering tiles in Lightroom Justified mode."
+                  description="Display index, format, focal length, and quick actions when hovering tiles in Justified mode."
                   checked={settings.showHoverMetadataInJustified}
                   onChange={(v) => onUpdateSettings({ showHoverMetadataInJustified: v })}
                 />

@@ -93,6 +93,83 @@ export function resetAllDragFlagsForTest(): void {
   internalDragCooldownUntil = 0;
 }
 
+// ---------------------------------------------------------------------------
+// Global Shift key tracker with short release grace window so quick
+// Shift tap-and-release + click multi-selection feels instant and never drops.
+// ---------------------------------------------------------------------------
+export const SHIFT_GRACE_MS = 350;
+let shiftKeyHeld = false;
+let shiftGraceUntil = 0;
+let shiftTrackerRefs = 0;
+let shiftTrackerCleanup: (() => void) | null = null;
+
+export function recordShiftKeyState(pressed: boolean, nowMs = Date.now()): void {
+  if (pressed) {
+    shiftKeyHeld = true;
+    shiftGraceUntil = nowMs + SHIFT_GRACE_MS;
+  } else {
+    if (shiftKeyHeld) {
+      shiftGraceUntil = nowMs + SHIFT_GRACE_MS;
+    }
+    shiftKeyHeld = false;
+  }
+}
+
+export function isShiftActiveOrRecent(
+  e?: { shiftKey?: boolean } | null,
+  nowMs = Date.now()
+): boolean {
+  if (e?.shiftKey) {
+    shiftGraceUntil = nowMs + SHIFT_GRACE_MS;
+    return true;
+  }
+  return shiftKeyHeld || nowMs < shiftGraceUntil;
+}
+
+export function installGlobalShiftTracker(): () => void {
+  if (typeof window === 'undefined') return () => {};
+  shiftTrackerRefs++;
+  if (!shiftTrackerCleanup) {
+    const onDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Shift' || ev.code === 'ShiftLeft' || ev.code === 'ShiftRight' || ev.shiftKey) {
+        recordShiftKeyState(true);
+      }
+    };
+    const onUp = (ev: KeyboardEvent) => {
+      if (ev.key === 'Shift' || ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') {
+        recordShiftKeyState(false);
+      }
+    };
+    const onBlur = () => {
+      shiftKeyHeld = false;
+      shiftGraceUntil = 0;
+    };
+    window.addEventListener('keydown', onDown, { capture: true });
+    window.addEventListener('keyup', onUp, { capture: true });
+    window.addEventListener('blur', onBlur);
+    shiftTrackerCleanup = () => {
+      window.removeEventListener('keydown', onDown, { capture: true });
+      window.removeEventListener('keyup', onUp, { capture: true });
+      window.removeEventListener('blur', onBlur);
+      shiftTrackerCleanup = null;
+    };
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    shiftTrackerRefs = Math.max(0, shiftTrackerRefs - 1);
+    if (shiftTrackerRefs === 0 && shiftTrackerCleanup) {
+      shiftTrackerCleanup();
+    }
+  };
+}
+
+export function resetShiftTrackerForTest(): void {
+  shiftKeyHeld = false;
+  shiftGraceUntil = 0;
+}
+
 export function encodeDraggedPhotoIds(photoIds: string[]): string {
   const unique = Array.from(new Set(photoIds.filter(Boolean)));
   return JSON.stringify(unique);

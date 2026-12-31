@@ -221,6 +221,7 @@ import {
   getActiveDraggedPhotoIds,
   hasFolderDragPayload,
   hasPhotoDragPayload,
+  installGlobalShiftTracker,
   isInternalDragActive,
   PHOTO_DRAG_MIME,
   transferFolderIntoTargetProject,
@@ -888,11 +889,30 @@ export default function App() {
   const viewModeRef = useRef<ViewMode>(viewMode);
   viewModeRef.current = viewMode;
   const prevViewModeBeforeCompareRef = useRef<'grid' | 'loupe' | 'split'>('loupe');
+  const prevViewModeBeforeSwitchRef = useRef<'grid' | 'loupe' | 'split'>('split');
   useEffect(() => {
     if (viewMode !== 'compare') {
       prevViewModeBeforeCompareRef.current = viewMode;
     }
   }, [viewMode]);
+  const switchViewModeWithToggle = useCallback((target: 'grid' | 'loupe' | 'split') => {
+    const current = viewModeRef.current;
+    if (current === target) {
+      const back = prevViewModeBeforeSwitchRef.current;
+      if (back && back !== target) {
+        prevViewModeBeforeSwitchRef.current = target;
+        setViewMode(back);
+      }
+      return;
+    }
+    if (current === 'grid' || current === 'loupe' || current === 'split') {
+      prevViewModeBeforeSwitchRef.current = current;
+    }
+    setViewMode(target);
+  }, []);
+  useEffect(() => {
+    return installGlobalShiftTracker();
+  }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [exeBuilderOpen, setExeBuilderOpen] = useState(false);
   const [rawQueue, setRawQueue] = useState<RawQueueItem[]>([]);
@@ -2247,7 +2267,13 @@ export default function App() {
         return;
       }
       const target = syncedProjects.find((p) => p.id === projId);
-      if (target?.isDirty) {
+      const targetHasContent = Boolean(
+        target &&
+          ((target.photos?.length || 0) > 0 ||
+            (target.categories?.length || 0) > 0 ||
+            (target.sources?.length || 0) > 0)
+      );
+      if (target?.isDirty && targetHasContent) {
         setUnsavedDialog({
           open: true,
           kind: 'close-tab',
@@ -2300,6 +2326,10 @@ export default function App() {
     const nextIdx = Math.max(0, Math.min(list.length - 1, currentIdx + delta));
     const nextPhoto = list[nextIdx];
     if (nextPhoto) {
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl && activeEl.getAttribute?.('data-photo-card') === 'true') {
+        activeEl.blur();
+      }
       setFocusedPhotoId(nextPhoto.id);
       setSelectedPhotoIds(new Set([nextPhoto.id]));
       setLastAnchorId(nextPhoto.id);
@@ -2467,10 +2497,10 @@ export default function App() {
 
   // Toggle category on active selection (stable identity)
   const handleToggleCategoryOnSelection = useCallback(
-    (categoryId: string, markHoldModified = false) => {
+    (categoryId: string, markHoldModified = false): boolean | null => {
       const targets = targetPhotosForTaggingRef.current;
       const targetIds = targets.map((p) => p.id);
-      if (targetIds.length === 0) return;
+      if (targetIds.length === 0) return null;
 
       const isAdding = !targets.every((p) => p.categoryIds.includes(categoryId));
       const catName = categories.find((c) => c.id === categoryId)?.name;
@@ -2512,6 +2542,7 @@ export default function App() {
       } else if (isAdding) {
         recordCategoryUsage([categoryId]);
       }
+      return isAdding;
     },
     [recordCategoryUsage, categories, recordCullingCommand]
   );
@@ -3630,9 +3661,9 @@ export default function App() {
               holdCategoriesSnapshotRef.current = rankedRapidHoldCategories;
               setIsHoldingAlt(true);
             }
-            handleToggleCategoryOnSelection(cat.id, inHoldMode);
-            if (!inHoldMode) {
-              notifyStatus(`Toggled [${digit}] ${cat.name}`);
+            const added = handleToggleCategoryOnSelection(cat.id, inHoldMode);
+            if (!inHoldMode && added !== null) {
+              notifyStatus(`${added ? 'Added' : 'Removed'} (${digit}) [${cat.name}]`);
             }
           }
         }
@@ -3704,17 +3735,17 @@ export default function App() {
         }
         if (letter === 'G') {
           e.preventDefault();
-          setViewMode('grid');
+          switchViewModeWithToggle('grid');
           return;
         }
         if (letter === 'L' || letter === 'V') {
           e.preventDefault();
-          setViewMode('loupe');
+          switchViewModeWithToggle('loupe');
           return;
         }
         if (letter === 'S') {
           e.preventDefault();
-          setViewMode('split');
+          switchViewModeWithToggle('split');
           return;
         }
         if (letter === 'C') {
@@ -3775,7 +3806,7 @@ export default function App() {
               next === 'grid'
                 ? 'Display mode: Standard Grid'
                 : next === 'justified'
-                ? 'Display mode: Lightroom Justified'
+                ? 'Display mode: Justified'
                 : 'Display mode: Explorer List'
             );
             return next;
@@ -6559,19 +6590,38 @@ export default function App() {
         };
 
         const indexedAssets: PhotoAsset[] = [];
+        const movedUpdates: MovedPhotoPathUpdate[] = [];
         for (let i = 0; i < info.exportedRecords.length; i++) {
           const rec = info.exportedRecords[i];
-          if (rec.kind === 'move_original') continue; // moved records updated via handleMovePathsUpdated
           const normalizedFile = rec.absPath.replace(/\\/g, '/');
           const lastSlash = normalizedFile.lastIndexOf('/');
           const parentDir = lastSlash > 0 ? rec.absPath.slice(0, lastSlash) : rootDisk || '';
           const targetSource = parentDir ? ensureFolderForAbsDir(parentDir) : rootSrc;
-          const relToTarget = rec.outputFilename;
           const isJpg = rec.format === 'JPG';
+
+          // For moved originals, keep the existing catalog photo record (preserving tags/ratings/history)
+          // and immediately reassign its folder sourceId/sourceLabel + disk path so it appears right away.
+          if (rec.kind === 'move_original') {
+            movedUpdates.push({
+              photoId: rec.sourcePhoto.id,
+              newFilePath: rec.absPath,
+              ...(isJpg ? { newJpgPath: rec.absPath } : { newNefPath: rec.absPath }),
+              newRelativePath: rec.outputFilename,
+              newSourceId: targetSource.id,
+              newSourceLabel: targetSource.name,
+            });
+            continue;
+          }
+
+          const relToTarget = rec.outputFilename;
           const mediaUrl = isJpg ? buildLumiMediaUrl(rec.absPath) : '';
           const dotIdx = rec.outputFilename.lastIndexOf('.');
           const stem = dotIdx > 0 ? rec.outputFilename.slice(0, dotIdx) : rec.outputFilename;
           const ext = dotIdx > 0 ? rec.outputFilename.slice(dotIdx + 1).toUpperCase() : isJpg ? 'JPG' : 'RAW';
+          const reusableThumbUrl =
+            rec.sourcePhoto.thumbnailUrl && !rec.sourcePhoto.thumbnailUrl.startsWith('blob:')
+              ? rec.sourcePhoto.thumbnailUrl
+              : '';
 
           indexedAssets.push({
             ...rec.sourcePhoto,
@@ -6592,7 +6642,7 @@ export default function App() {
             sourceLabel: targetSource.name,
             fileSize: rec.size,
             lastModified: rec.lastModified,
-            thumbnailUrl: '',
+            thumbnailUrl: reusableThumbUrl,
             fullResUrl: mediaUrl || '',
             thumbBlob: undefined,
             fullBlob: undefined,
@@ -6608,23 +6658,28 @@ export default function App() {
           });
         }
 
-        if (indexedAssets.length > 0) {
+        if (movedUpdates.length > 0 || indexedAssets.length > 0) {
           setPhotos((prev) => {
-            const existingKeys = new Set<string>();
-            for (const p of prev) {
-              const k = normalizeCanonicalDiskPath(p.filePath || p.nefPath || p.jpgPath);
-              if (k) existingKeys.add(k);
+            let next =
+              movedUpdates.length > 0 ? applyMovedPhotoPathUpdates(prev, movedUpdates) : prev;
+            if (indexedAssets.length > 0) {
+              const existingKeys = new Set<string>();
+              for (const p of next) {
+                const k = normalizeCanonicalDiskPath(p.filePath || p.nefPath || p.jpgPath);
+                if (k) existingKeys.add(k);
+              }
+              const fresh = indexedAssets.filter((a) => {
+                const k = normalizeCanonicalDiskPath(a.filePath || a.nefPath || a.jpgPath);
+                return !k || !existingKeys.has(k);
+              });
+              if (fresh.length > 0) next = [...next, ...fresh];
             }
-            const fresh = indexedAssets.filter((a) => {
-              const k = normalizeCanonicalDiskPath(a.filePath || a.nefPath || a.jpgPath);
-              return !k || !existingKeys.has(k);
-            });
-            return fresh.length > 0 ? [...prev, ...fresh] : prev;
+            return next;
           });
-          autoHealMissingThumbnails(
-            indexedAssets.filter((a) => !a.thumbnailUrl),
-            true
-          );
+          const needingThumbs = indexedAssets.filter((a) => !a.thumbnailUrl);
+          if (needingThumbs.length > 0) {
+            autoHealMissingThumbnails(needingThumbs, true);
+          }
         }
         return;
       }
@@ -7047,7 +7102,13 @@ export default function App() {
     });
     const offClose = native.window.onCloseRequested(() => {
       cancelActiveExtraction();
-      const dirtyProjects = projectsRef.current.filter((p) => p.isDirty);
+      const dirtyProjects = projectsRef.current.filter(
+        (p) =>
+          p.isDirty &&
+          ((p.photos?.length || 0) > 0 ||
+            (p.categories?.length || 0) > 0 ||
+            (p.sources?.length || 0) > 0)
+      );
       if (dirtyProjects.length === 0) {
         logInfo('window', 'Clean quit (no dirty projects) — flushing session then confirming close');
         void flushSessionWithTimeout(flushSessionNow(), 1000, false).then(() => {
@@ -7075,7 +7136,15 @@ export default function App() {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       cancelActiveExtraction();
       void flushSessionNow();
-      if (projectsRef.current.some((p) => p.isDirty)) {
+      if (
+        projectsRef.current.some(
+          (p) =>
+            p.isDirty &&
+            ((p.photos?.length || 0) > 0 ||
+              (p.categories?.length || 0) > 0 ||
+              (p.sources?.length || 0) > 0)
+        )
+      ) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -9598,11 +9667,15 @@ export default function App() {
             />
           )}
 
-          {/* Floating Status Notification */}
+          {/* Floating Status Notification (rendered above Fullscreen Loupe z-[110] when active) */}
           {statusMessage && (
             <div
               role="status"
-              className="st-toast-enter absolute bottom-4 right-4 z-30 px-3.5 py-2 rounded-lg bg-neutral-900/95 border border-amber-500/40 text-xs font-medium text-amber-200 shadow-xl"
+              className={`st-toast-enter px-3.5 py-2 rounded-lg bg-neutral-900/95 border border-amber-500/40 text-xs font-medium text-amber-200 shadow-xl pointer-events-none ${
+                loupeFullscreen
+                  ? 'fixed bottom-5 left-1/2 -translate-x-1/2 z-[160]'
+                  : 'absolute bottom-4 right-4 z-30'
+              }`}
             >
               {statusMessage}
             </div>

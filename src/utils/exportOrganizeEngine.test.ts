@@ -105,13 +105,14 @@ test('buildExportExecutionPlan supports multi-tag copy mode safely with Move act
     sequenceStart: 1,
   });
 
-  // p1 has 2 tags -> 1 move into Selects/5 Stars + 1 safe copy into VIP/5 Stars; p2 -> 1 move into Needs Review/Unrated
+  // p1 has 2 tags -> copy into VIP/5 Stars MUST execute BEFORE move into Selects/5 Stars
+  // so the source file still exists on disk when copying/converting; p2 -> 1 move into Needs Review/Unrated
   assert.equal(plan.totalFiles, 3);
   const p1Ops = plan.operations.filter((o) => o.photo.id === 'p1');
-  assert.equal(p1Ops[0].kind, 'move_original');
-  assert.equal(p1Ops[0].relativeOutputPath, 'Selects/5 Stars/Selects_001.NEF');
-  assert.equal(p1Ops[1].kind, 'copy_original'); // extra tag copy never moves original twice
-  assert.equal(p1Ops[1].relativeOutputPath, 'VIP/5 Stars/VIP_002.NEF');
+  assert.equal(p1Ops[0].kind, 'copy_original'); // extra tag copy runs FIRST before original moves
+  assert.equal(p1Ops[0].relativeOutputPath, 'VIP/5 Stars/VIP_002.NEF');
+  assert.equal(p1Ops[1].kind, 'move_original'); // primary move runs LAST
+  assert.equal(p1Ops[1].relativeOutputPath, 'Selects/5 Stars/Selects_001.NEF');
 
   const p2Ops = plan.operations.filter((o) => o.photo.id === 'p2');
   assert.equal(p2Ops[0].relativeOutputPath, 'Needs Review/Unrated/Needs Review_003.JPG');
@@ -130,8 +131,9 @@ test('buildExportExecutionPlan places JPEGs in /JPEG subfolder for RAW + JPEG mo
 
   assert.equal(plan.originalOpsCount, 1);
   assert.equal(plan.convertOpsCount, 1);
-  assert.equal(plan.operations[0].relativeOutputPath, 'Selects/DSC_0001.NEF');
-  assert.equal(plan.operations[1].relativeOutputPath, 'Selects/JPEG/DSC_0001.jpg');
+  assert.equal(plan.operations[0].kind, 'convert_jpeg');
+  assert.equal(plan.operations[0].relativeOutputPath, 'Selects/JPEG/DSC_0001.jpg');
+  assert.equal(plan.operations[1].relativeOutputPath, 'Selects/DSC_0001.NEF');
 });
 
 test('isDestinationInsideProjectSources and applyMovedPhotoPathUpdates work accurately', () => {
@@ -145,10 +147,14 @@ test('isDestinationInsideProjectSources and applyMovedPhotoPathUpdates work accu
       newFilePath: 'D:\\Shoots\\Wedding\\Selects\\DSC_0001.NEF',
       newNefPath: 'D:\\Shoots\\Wedding\\Selects\\DSC_0001.NEF',
       newRelativePath: 'Selects/DSC_0001.NEF',
+      newSourceId: 'src_exp_selects',
+      newSourceLabel: 'Selects',
     },
   ]);
   assert.equal(updated[0].filePath, 'D:\\Shoots\\Wedding\\Selects\\DSC_0001.NEF');
   assert.equal(updated[0].relativePath, 'Selects/DSC_0001.NEF');
+  assert.equal(updated[0].sourceId, 'src_exp_selects');
+  assert.equal(updated[0].sourceLabel, 'Selects');
   assert.equal(updated[1].filePath, 'D:\\Shoots\\Wedding\\Day1\\DSC_0002.JPG');
 });
 

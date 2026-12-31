@@ -54,6 +54,7 @@ import {
   decodeDraggedPhotoIds,
   getActiveDraggedPhotoIds,
   hasPhotoDragPayload,
+  isShiftActiveOrRecent,
 } from '../utils/gridSelectionAndDrag';
 import { ResizeHandle } from './ResizeHandle';
 import { TagAvatar } from './TagAvatar';
@@ -254,6 +255,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
   const topTabListRef = useRef<HTMLDivElement>(null);
   const categoriesListRef = useRef<HTMLDivElement>(null);
   const categoryMarqueeBaseRef = useRef<string[]>([]);
+  const categoryAnchorIdRef = useRef<string | null>(null);
   const {
     marqueeBox: categoryMarqueeBox,
     onContainerMouseDown: onCategoryListMouseDown,
@@ -1396,13 +1398,6 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
       <form onSubmit={handleCreate} className="px-3 pb-2.5 border-b border-neutral-800/70 shrink-0">
         <div className="flex items-center gap-1.5">
           <input
-            type="color"
-            aria-label="New category color"
-            value={newCatColor}
-            onChange={(e) => setNewCatColor(e.target.value)}
-            className="w-7 h-8 rounded bg-neutral-900 border border-neutral-700 cursor-pointer shrink-0 p-0.5"
-          />
-          <input
             ref={addTagInputRef}
             type="text"
             data-testid="sidebar-add-tag-input"
@@ -1716,11 +1711,52 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
                     type="button"
                     aria-pressed={isChecked}
                     aria-label={`Filter by ${cat.name}`}
-                    onClick={() => onToggleSelectCategoryFilter(cat.id)}
+                    onClick={(e) => {
+                      if (!onSetSelectedCategories) {
+                        onToggleSelectCategoryFilter(cat.id);
+                        return;
+                      }
+                      const isCtrl = e.ctrlKey || e.metaKey;
+                      const isShift = isShiftActiveOrRecent(e);
+                      if (isShift) {
+                        const anchorId =
+                          categoryAnchorIdRef.current ||
+                          selectedCategoryIds[selectedCategoryIds.length - 1] ||
+                          cat.id;
+                        const orderedIds = displayedCategories.map((c) => c.id);
+                        const aIdx = orderedIds.indexOf(anchorId);
+                        const bIdx = orderedIds.indexOf(cat.id);
+                        if (aIdx >= 0 && bIdx >= 0) {
+                          const start = Math.min(aIdx, bIdx);
+                          const end = Math.max(aIdx, bIdx);
+                          const range = orderedIds.slice(start, end + 1);
+                          onSetSelectedCategories(
+                            isCtrl
+                              ? Array.from(new Set([...selectedCategoryIds, ...range]))
+                              : range
+                          );
+                        } else {
+                          onSetSelectedCategories([cat.id]);
+                        }
+                        return;
+                      }
+                      if (isCtrl) {
+                        onToggleSelectCategoryFilter(cat.id);
+                        categoryAnchorIdRef.current = cat.id;
+                        return;
+                      }
+                      // Plain single click: replace selection with only this tag (or clear if already sole selected)
+                      categoryAnchorIdRef.current = cat.id;
+                      if (selectedCategoryIds.length === 1 && selectedCategoryIds[0] === cat.id) {
+                        onSetSelectedCategories([]);
+                      } else {
+                        onSetSelectedCategories([cat.id]);
+                      }
+                    }}
                     title={
                       isChecked
-                        ? `Remove "${cat.name}" filter`
-                        : `Filter photos by "${cat.name}"`
+                        ? `Click to filter only "${cat.name}" (Ctrl/Shift to multi-select)`
+                        : `Filter photos by "${cat.name}" (Ctrl/Shift to multi-select)`
                     }
                     className={`flex items-center gap-2 min-w-0 flex-1 text-left py-0.5 cursor-pointer transition-colors ${
                       isExcluded ? 'line-through opacity-80' : ''

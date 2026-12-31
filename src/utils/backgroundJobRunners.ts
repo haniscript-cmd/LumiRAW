@@ -230,6 +230,20 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
       });
     };
 
+    const movedSourcePathByPhotoId = new Map<string, string>();
+    const resolveEffectiveSrcDiskPath = (
+      photo: PhotoAsset,
+      prefer: 'raw' | 'jpg' | 'any'
+    ): string => {
+      const movedPref = movedSourcePathByPhotoId.get(`${photo.id}:${prefer}`);
+      if (movedPref) return movedPref;
+      const resolved =
+        resolvePhotoDiskPath(photo, prefer, projectSources) ||
+        movedSourcePathByPhotoId.get(`${photo.id}:any`) ||
+        resolvePhotoDiskPath(photo, 'any', projectSources);
+      return resolved || '';
+    };
+
     try {
       for (let i = 0; i < plan.operations.length; i++) {
         if (controller.signal.aborted) break;
@@ -255,9 +269,7 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
 
             if (op.kind === 'copy_original' || op.kind === 'move_original') {
               const prefer = op.sourceFilename === photo.jpgFilename ? 'jpg' : 'raw';
-              const srcDiskPath =
-                resolvePhotoDiskPath(photo, prefer, projectSources) ||
-                resolvePhotoDiskPath(photo, 'any', projectSources);
+              const srcDiskPath = resolveEffectiveSrcDiskPath(photo, prefer);
               if (!srcDiskPath) {
                 logDiskPathFailure(
                   'Export & Organize',
@@ -275,6 +287,8 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
                   written++;
                   moved++;
                   const finalPath = res.path || absPath;
+                  movedSourcePathByPhotoId.set(`${photo.id}:${prefer}`, finalPath);
+                  movedSourcePathByPhotoId.set(`${photo.id}:any`, finalPath);
                   movedUpdates.push({
                     photoId: photo.id,
                     newFilePath: finalPath,
@@ -293,6 +307,13 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
                     kind: op.kind,
                   });
                 } else {
+                  logDiskPathFailure(
+                    'Export & Organize moveFile',
+                    photo,
+                    projectSources,
+                    srcDiskPath,
+                    `${(res as { error?: string }).error || 'moveFile failed'} -> ${absPath}`
+                  );
                   errors++;
                 }
               } else {
@@ -311,14 +332,19 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
                     kind: op.kind,
                   });
                 } else {
+                  logDiskPathFailure(
+                    'Export & Organize copyFile',
+                    photo,
+                    projectSources,
+                    srcDiskPath,
+                    `${(res as { error?: string }).error || 'copyFile failed'} -> ${absPath}`
+                  );
                   errors++;
                 }
               }
             } else {
               // Convert to JPEG: prefer native Electron disk-to-disk fast path (zero IPC byte bounce)
-              const srcDiskPath =
-                resolvePhotoDiskPath(photo, 'raw', projectSources) ||
-                resolvePhotoDiskPath(photo, 'any', projectSources);
+              const srcDiskPath = resolveEffectiveSrcDiskPath(photo, 'raw');
               let handledFastPath = false;
 
               if (srcDiskPath && native.raw?.convertToJpegDisk) {

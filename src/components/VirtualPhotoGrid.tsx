@@ -44,6 +44,7 @@ import {
   encodeDraggedPhotoIds,
   findIntersectingPhotoIds,
   isMarqueeThresholdMet,
+  isShiftActiveOrRecent,
   markInternalDragActive,
   MarqueeRect,
   mergeMarqueeSelection,
@@ -232,7 +233,7 @@ const PhotoGridCard: React.FC<
           onSelectPhoto(photo.id, {
             ctrlKey: e.ctrlKey,
             metaKey: e.metaKey,
-            shiftKey: e.shiftKey,
+            shiftKey: isShiftActiveOrRecent(e),
           })
         }
         onContextMenu={(e) => {
@@ -255,9 +256,9 @@ const PhotoGridCard: React.FC<
           height: `${imageHeight + metaHeight}px`,
           contain: 'layout style paint',
         }}
-        className={`group rounded-lg overflow-hidden flex flex-col cursor-pointer border transition-colors ${
+        className={`group rounded-lg overflow-hidden flex flex-col cursor-pointer border outline-none transition-colors ${
           isFocused
-            ? 'bg-[#141518] border-white/80 ring-1 ring-white/35'
+            ? 'bg-[#141518] border-[var(--st-accent)] ring-1 ring-[var(--st-accent)]/60'
             : isSelected
             ? 'bg-[#141518] border-white/55'
             : 'bg-[#141518] border-neutral-800/80 hover:border-neutral-600'
@@ -514,7 +515,7 @@ const PhotoGridCard: React.FC<
 );
 PhotoGridCard.displayName = 'PhotoGridCard';
 
-// ---------- MODE 2: LIGHTROOM-STYLE JUSTIFIED MASONRY ----------
+// ---------- MODE 2: JUSTIFIED MASONRY ----------
 const PhotoJustifiedTile: React.FC<
   CommonCardProps & {
     top: number;
@@ -571,7 +572,7 @@ const PhotoJustifiedTile: React.FC<
           onSelectPhoto(photo.id, {
             ctrlKey: e.ctrlKey,
             metaKey: e.metaKey,
-            shiftKey: e.shiftKey,
+            shiftKey: isShiftActiveOrRecent(e),
           })
         }
         onContextMenu={(e) => {
@@ -594,11 +595,11 @@ const PhotoJustifiedTile: React.FC<
           height: `${height}px`,
           contain: 'layout style paint',
         }}
-        className={`group overflow-hidden cursor-pointer bg-[#07080B] ${
+        className={`group overflow-hidden cursor-pointer outline-none bg-[#07080B] ${
           isFocused
-            ? 'ring-2 ring-white/80 z-10'
+            ? 'ring-2 ring-[var(--st-accent)] z-10'
             : isSelected
-            ? 'ring-2 ring-white/50 z-[5]'
+            ? 'ring-2 ring-white/55 z-[5]'
             : 'hover:ring-1 hover:ring-neutral-400/70'
         } ${photo.rejected ? 'opacity-45' : ''}`}
       >
@@ -838,7 +839,7 @@ const PhotoListRow: React.FC<
           onSelectPhoto(photo.id, {
             ctrlKey: e.ctrlKey,
             metaKey: e.metaKey,
-            shiftKey: e.shiftKey,
+            shiftKey: isShiftActiveOrRecent(e),
           })
         }
         onContextMenu={(e) => {
@@ -861,9 +862,9 @@ const PhotoListRow: React.FC<
           height: `${rowHeight - 2}px`,
           contain: 'layout style paint',
         }}
-        className={`group px-2 rounded-md border flex items-center gap-3 cursor-pointer ${
+        className={`group px-2 rounded-md border outline-none flex items-center gap-3 cursor-pointer ${
           isFocused
-            ? 'bg-white/10 border-white/60'
+            ? 'bg-[var(--st-accent)]/12 border-[var(--st-accent)]/80'
             : isSelected
             ? 'bg-white/5 border-white/35'
             : 'bg-[#0F1217] border-neutral-800/70 hover:bg-[#151922] hover:border-neutral-700'
@@ -1237,7 +1238,7 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
       };
     };
 
-    // Mode 2: Lightroom-style Justified Masonry
+    // Mode 2: Justified Masonry
     const justifiedTargetH = getJustifiedTargetRowHeight(cols) * (compactMode ? 0.8 : 1);
     const justifiedLayout = useMemo(() => {
       if (displayMode !== 'justified' || measuredWidth <= 0) {
@@ -1524,7 +1525,7 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
         startY: e.clientY - rect.top + el.scrollTop,
         lastClientX: e.clientX,
         lastClientY: e.clientY,
-        additive: Boolean(e.ctrlKey || e.metaKey || e.shiftKey),
+        additive: Boolean(e.ctrlKey || e.metaKey || isShiftActiveOrRecent(e)),
         baseIds: new Set(selectedIdsRef.current),
         active: false,
         autoScrollRaf: null,
@@ -2011,7 +2012,7 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
                         onSelectPhoto(photo.id, {
                           ctrlKey: e.ctrlKey,
                           metaKey: e.metaKey,
-                          shiftKey: e.shiftKey,
+                          shiftKey: isShiftActiveOrRecent(e),
                         });
                       }}
                       onDoubleClick={(e) => {
@@ -2024,11 +2025,11 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
                         e.stopPropagation();
                         onPhotoContextMenu(e, photo);
                       }}
-                      className={`group rounded-lg overflow-hidden border bg-[#141518] cursor-pointer transition-colors ${
-                        isSel
-                          ? 'border-[var(--st-accent)] ring-1 ring-[var(--st-accent)]/50'
-                          : isFoc
-                          ? 'border-neutral-500'
+                      className={`group rounded-lg overflow-hidden border outline-none bg-[#141518] cursor-pointer transition-colors ${
+                        isFoc
+                          ? 'border-[var(--st-accent)] ring-1 ring-[var(--st-accent)]/60'
+                          : isSel
+                          ? 'border-white/55'
                           : 'border-neutral-800/90 hover:border-neutral-600'
                       }`}
                     >
@@ -2174,8 +2175,8 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
                   type="button"
                   data-testid="grid-mode-justified"
                   onClick={() => onChangeDisplayMode('justified')}
-                  title="Lightroom Justified Aspect-Ratio View (Shortcut: M to cycle)"
-                  aria-label="Lightroom Justified View"
+                  title="Justified Aspect-Ratio View (Shortcut: M to cycle)"
+                  aria-label="Justified View"
                   className={`p-1 rounded transition-colors cursor-pointer ${
                     displayMode === 'justified'
                       ? 'bg-[#1B1D21] text-white border border-neutral-600/90'
@@ -2554,7 +2555,7 @@ export const VirtualPhotoGrid: React.FC<VirtualPhotoGridProps> = React.memo(
                     width: `${marqueeBox.width}px`,
                     height: `${marqueeBox.height}px`,
                   }}
-                  className="bg-white/10 border border-white/60 rounded-xs pointer-events-none z-30"
+                  className="pointer-events-none z-30 rounded-[3px] border border-[var(--st-accent)] bg-[var(--st-accent)]/15"
                 />
               )}
             </div>

@@ -186,8 +186,14 @@ function getSharp() {
     if (mod && typeof mod.cache === 'function') mod.cache(false);
     if (mod && typeof mod.concurrency === 'function') mod.concurrency(2);
     sharpInstance = mod;
-  } catch {
+    if (typeof writeMainLog === 'function') {
+      writeMainLog('info', 'raw', 'Native sharp loaded (cache disabled)');
+    }
+  } catch (err) {
     sharpInstance = null;
+    if (typeof writeMainLog === 'function') {
+      writeMainLog('warn', 'raw', `Native sharp unavailable in this build: ${err?.message || String(err)}`);
+    }
   }
   return sharpInstance;
 }
@@ -592,6 +598,24 @@ function assertSafeAbsolutePath(rawPath, label) {
   const parsed = path.parse(resolved);
   if (!parsed.root || resolved === parsed.root) {
     throw new Error(`Refusing unsafe operation on root path: ${resolved}`);
+  }
+  return resolved;
+}
+
+/**
+ * Safe validator for READ-ONLY inspection/scanning of directories and drives
+ * (allows removable card readers / external drive roots such as "J:\\").
+ * Never use for destructive write/move/copy/delete/rename operations.
+ */
+function assertSafeReadDirectoryPath(rawPath, label) {
+  if (!isNonEmptyString(rawPath)) {
+    throw new Error(`Invalid ${label}: empty path`);
+  }
+  const cleaned = rawPath.trim();
+  const resolved = path.resolve(cleaned);
+  const parsed = path.parse(resolved);
+  if (!parsed.root) {
+    throw new Error(`Invalid ${label}: missing filesystem root`);
   }
   return resolved;
 }
@@ -1263,7 +1287,7 @@ const SKIP_SCAN_DIRS = new Set([
 ]);
 
 ipcMain.handle('fs:scanDirectory', async (_event, rawDir, recursive = true) => {
-  const rootDir = assertSafeAbsolutePath(rawDir, 'scan directory');
+  const rootDir = assertSafeReadDirectoryPath(rawDir, 'scan directory');
   const results = [];
   const MAX_FILES = 15000;
   const MAX_DEPTH = recursive ? 6 : 0;
@@ -1348,7 +1372,7 @@ ipcMain.handle('dialog:openProject', async (_event, defaultDir) => {
 // Direct Filesystem Operations (with strict path validation)
 // ---------------------------------------------------------------------------
 ipcMain.handle('fs:stat', async (_event, rawPath) => {
-  const resolved = assertSafeAbsolutePath(rawPath, 'stat path');
+  const resolved = assertSafeReadDirectoryPath(rawPath, 'stat path');
   const st = await fs.promises.stat(resolved);
   return {
     exists: true,
@@ -1360,7 +1384,7 @@ ipcMain.handle('fs:stat', async (_event, rawPath) => {
 });
 
 ipcMain.handle('fs:listDir', async (_event, rawPath) => {
-  const resolved = assertSafeAbsolutePath(rawPath, 'directory path');
+  const resolved = assertSafeReadDirectoryPath(rawPath, 'directory path');
   const entries = await fs.promises.readdir(resolved, { withFileTypes: true });
   return entries.map((e) => ({
     name: e.name,

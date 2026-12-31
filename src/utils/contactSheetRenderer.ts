@@ -19,6 +19,7 @@ import {
 } from './imageBaking';
 import {
   buildLumiFullResUrl,
+  getLumiNative,
   resolvePhotoDiskPath,
 } from './nativeBridge';
 
@@ -777,6 +778,49 @@ async function decodePhotoAtTargetResolution(
         const isAlreadyBakedBlobUrl =
           exportUrl.startsWith('blob:') && exportUrl !== photo.thumbnailUrl;
         isBakedThumb = fetchedFull.bakedUpright || isAlreadyBakedBlobUrl;
+      }
+    }
+    // Fallback for Electron compiled builds if lumi-media://local/fullres failed or was empty:
+    // ask the main process directly via IPC before ever falling back to a small 420px thumbnail.
+    if (!blob) {
+      const native = getLumiNative();
+      const diskPath = resolvePhotoDiskPath(photo, 'jpg') || resolvePhotoDiskPath(photo, 'any');
+      if (native && diskPath) {
+        const lower = diskPath.toLowerCase();
+        const isStandardImg =
+          lower.endsWith('.jpg') ||
+          lower.endsWith('.jpeg') ||
+          lower.endsWith('.png') ||
+          lower.endsWith('.webp');
+        if (isStandardImg && native.fs?.readFile) {
+          try {
+            const ab = await native.fs.readFile(diskPath);
+            if (ab && ab.byteLength > 0) {
+              blob = new Blob([ab], {
+                type: lower.endsWith('.png')
+                  ? 'image/png'
+                  : lower.endsWith('.webp')
+                  ? 'image/webp'
+                  : 'image/jpeg',
+              });
+              isBakedThumb = false;
+            }
+          } catch {
+            // Fall through to thumbnail fallback
+          }
+        } else if (native.raw?.getFullResPreview) {
+          try {
+            const res = await native.raw.getFullResPreview(diskPath);
+            if (res?.ok && res.jpegBytes && res.jpegBytes.byteLength > 0) {
+              const bytesCopy = new Uint8Array(res.jpegBytes.byteLength);
+              bytesCopy.set(res.jpegBytes);
+              blob = new Blob([bytesCopy], { type: 'image/jpeg' });
+              isBakedThumb = Number(res.orientation) === 1;
+            }
+          } catch {
+            // Fall through to thumbnail fallback
+          }
+        }
       }
     }
   }
