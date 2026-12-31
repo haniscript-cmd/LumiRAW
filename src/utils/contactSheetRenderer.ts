@@ -28,9 +28,14 @@ const tileCache = new Map<string, DrawableSource>();
 const pendingTilePromises = new Map<string, Promise<DrawableSource | null>>();
 const blobUrlFallbackCache = new WeakMap<Blob, string>();
 const MAX_TILE_CACHE_ENTRIES = 48;
-const PREVIEW_TILE_MAX_DIM = 960;
+const PREVIEW_TILE_MAX_DIM = 1400;
 const FULL_RES_ZOOM_MAX_DIM = 3200;
 const EXPORT_TILE_MAX_DIM = 4096;
+
+// Bounded LRU crisp preview cache (1400px sourced from full-res, used at zoom 1.0 so cells are never blurry)
+const previewHiResTileCache = new Map<string, DrawableSource>();
+const pendingPreviewHiResPromises = new Map<string, Promise<DrawableSource | null>>();
+const MAX_PREVIEW_HIRES_ENTRIES = 24;
 
 // Bounded LRU full-resolution cache for zoomed Contact Sheet cells (zoom > 1.05)
 const contactSheetFullResCache = new Map<string, DrawableSource>();
@@ -105,8 +110,16 @@ export function renderSlideCompositeThumb(
       try {
         const size = 88;
         const isJustified = page.layoutMode === 'justified';
-        const aw = page.aspectPreset?.width || size;
-        const ah = page.aspectPreset?.height || size;
+        const thumbAspects = isJustified
+          ? computePhotoAspectList(page.photos)
+          : undefined;
+        let aw = page.aspectPreset?.width || size;
+        let ah = page.aspectPreset?.height || size;
+        if (isJustified && thumbAspects && thumbAspects.length > 0) {
+          const tight = computeTightJustifiedAspectFromAspects(thumbAspects);
+          aw = tight.width;
+          ah = tight.height;
+        }
         const slideRatio = ah > 0 ? Math.max(0.4, Math.min(2.5, aw / ah)) : 1;
 
         // Fit the slide's true aspect ratio cleanly inside the 88x88 miniature preview box
@@ -206,7 +219,13 @@ export function renderSlideCompositeThumb(
         };
 
         if (isJustified && page.photos.length > 0) {
-          const rects = computeJustifiedSheetCellRects(innerW, innerH, page.photos, 1);
+          const rects = computeJustifiedSheetCellRects(
+            innerW,
+            innerH,
+            page.photos,
+            1,
+            thumbAspects
+          );
           for (const rect of rects) {
             const photo = page.photos[rect.idx];
             await drawMiniPhoto(
@@ -371,12 +390,43 @@ export function getFullResCacheSize(): number {
   return contactSheetFullResCache.size;
 }
 
+function getPreviewHiResCacheKey(photo: PhotoAsset): string {
+  return `prevHi_${photo.id}_${photo.fullResUrl || photo.jpgFilename || photo.nefFilename || photo.thumbnailUrl || ''}`;
+}
+
+function putInPreviewHiResCache(key: string, value: DrawableSource) {
+  if (previewHiResTileCache.has(key)) {
+    previewHiResTileCache.delete(key);
+  } else if (previewHiResTileCache.size >= MAX_PREVIEW_HIRES_ENTRIES) {
+    const oldestKey = previewHiResTileCache.keys().next().value;
+    if (oldestKey) {
+      releaseDrawable(previewHiResTileCache.get(oldestKey));
+      previewHiResTileCache.delete(oldestKey);
+    }
+  }
+  previewHiResTileCache.set(key, value);
+}
+
+export function getCachedPreviewHiResTile(photo: PhotoAsset): DrawableSource | null {
+  const key = getPreviewHiResCacheKey(photo);
+  const hit = previewHiResTileCache.get(key);
+  if (!hit) return null;
+  previewHiResTileCache.delete(key);
+  previewHiResTileCache.set(key, hit);
+  return hit;
+}
+
 export function clearContactSheetFullResCache(): void {
   for (const val of contactSheetFullResCache.values()) {
     releaseDrawable(val);
   }
   contactSheetFullResCache.clear();
   pendingFullResTilePromises.clear();
+  for (const val of previewHiResTileCache.values()) {
+    releaseDrawable(val);
+  }
+  previewHiResTileCache.clear();
+  pendingPreviewHiResPromises.clear();
 }
 
 export function loadImageElement(src: string): Promise<HTMLImageElement> {
@@ -645,16 +695,31 @@ function drawOrientedSourceToCanvas(
   return tileCanvas;
 }
 
-async function fetchBlobFromUrl(url: string): Promise<Blob | null> {
+interface FetchedBlobWithMeta {
+  blob: Blob;
+  bakedUpright: boolean;
+}
+
+async function fetchBlobWithMetaFromUrl(url: string): Promise<FetchedBlobWithMeta | null> {
   if (!url || typeof fetch !== 'function') return null;
   try {
     const resp = await fetch(url);
     if (!resp.ok) return null;
     const blob = await resp.blob();
-    return blob && blob.size > 0 ? blob : null;
+    if (!blob || blob.size <= 0) return null;
+    const bakedHeader = resp.headers?.get?.('X-Lumi-Baked-Upright');
+    return {
+      blob,
+      bakedUpright: bakedHeader === '1',
+    };
   } catch {
     return null;
   }
+}
+
+async function fetchBlobFromUrl(url: string): Promise<Blob | null> {
+  const res = await fetchBlobWithMetaFromUrl(url);
+  return res ? res.blob : null;
 }
 
 export function resolveExportFullResUrl(photo: PhotoAsset): string {
@@ -704,10 +769,14 @@ async function decodePhotoAtTargetResolution(
   if (!preferThumbnail && !blob) {
     const exportUrl = resolveExportFullResUrl(photo);
     if (exportUrl && exportUrl !== photo.thumbnailUrl) {
-      const fetchedFull = await fetchBlobFromUrl(exportUrl);
+      const fetchedFull = await fetchBlobWithMetaFromUrl(exportUrl);
       if (fetchedFull) {
-        blob = fetchedFull;
-        isBakedThumb = false;
+        blob = fetchedFull.blob;
+        // Trust main-process X-Lumi-Baked-Upright header or already-baked blob URLs so
+        // EXIF tags (including 180° / 90° / 270°) are never applied a second time.
+        const isAlreadyBakedBlobUrl =
+          exportUrl.startsWith('blob:') && exportUrl !== photo.thumbnailUrl;
+        isBakedThumb = fetchedFull.bakedUpright || isAlreadyBakedBlobUrl;
       }
     }
   }
@@ -741,12 +810,19 @@ async function decodePhotoAtTargetResolution(
     : photo.fullResUrl || photo.thumbnailUrl;
   if (!src) return null;
 
-  const isThumbSrc = src === photo.thumbnailUrl;
+  const isThumbSrc =
+    src === photo.thumbnailUrl || src.includes('lumi-media://local/thumb');
+  const isAlreadyBakedUrl =
+    src.startsWith('blob:') && src !== photo.thumbnailUrl;
   if (typeof createImageBitmap === 'function') {
-    const fetched = await fetchBlobFromUrl(src);
+    const fetched = await fetchBlobWithMetaFromUrl(src);
     if (fetched) {
       try {
-        const decoded = await decodeBlobWithUprightOrientation(fetched, photo, isThumbSrc);
+        const decoded = await decodeBlobWithUprightOrientation(
+          fetched.blob,
+          photo,
+          isThumbSrc || fetched.bakedUpright || isAlreadyBakedUrl
+        );
         registerPhotoBaseDimensions(photo.id, decoded.orientedW, decoded.orientedH);
         const tileCanvas = drawOrientedSourceToCanvas(
           decoded.bitmap,
@@ -865,12 +941,16 @@ export async function ensurePhotosBaseDimensionsLoaded(
 }
 
 /**
- * Decodes a photo into a high-resolution tile canvas (1600px cached for interactive preview,
- * or up to 4096px full resolution when `forExport === true`).
+ * Decodes a photo into a high-resolution tile canvas:
+ * - `forExport === true`: up to 4096px full resolution from full-res source.
+ * - `upgradePreview === true`: up to 1400px crisp tile from full-res source (cached in LRU).
+ * - default (`false, false`): returns best already-cached tile (full-res > crisp preview > thumb)
+ *   or decodes lightweight thumb immediately for 0ms slide switching.
  */
 export async function loadSheetCellTile(
   photo: PhotoAsset,
-  forExport = false
+  forExport = false,
+  upgradePreview = false
 ): Promise<DrawableSource | null> {
   if (forExport) {
     try {
@@ -879,6 +959,44 @@ export async function loadSheetCellTile(
     } catch {
       // Fallback to cached preview tile if needed
     }
+  }
+
+  // Never downgrade an already-decoded sharp tile back to a blurry 420px thumbnail!
+  if (!forExport && !upgradePreview) {
+    const existingFull = getCachedFullResTile(photo);
+    if (existingFull) return existingFull;
+    const existingPrevHi = getCachedPreviewHiResTile(photo);
+    if (existingPrevHi) return existingPrevHi;
+  }
+
+  if (upgradePreview) {
+    const existingFull = getCachedFullResTile(photo);
+    if (existingFull) return existingFull;
+    const hiKey = getPreviewHiResCacheKey(photo);
+    const hitHi = previewHiResTileCache.get(hiKey);
+    if (hitHi) {
+      putInPreviewHiResCache(hiKey, hitHi);
+      return hitHi;
+    }
+    const pendingHi = pendingPreviewHiResPromises.get(hiKey);
+    if (pendingHi) return pendingHi;
+
+    const hiJob = (async (): Promise<DrawableSource | null> => {
+      try {
+        const tile = await decodePhotoAtTargetResolution(photo, PREVIEW_TILE_MAX_DIM, false);
+        if (tile) {
+          putInPreviewHiResCache(hiKey, tile);
+        }
+        return tile;
+      } catch {
+        return null;
+      } finally {
+        pendingPreviewHiResPromises.delete(hiKey);
+      }
+    })();
+
+    pendingPreviewHiResPromises.set(hiKey, hiJob);
+    return hiJob;
   }
 
   const cacheKey = photo.id + '_' + (photo.fullResUrl || photo.thumbnailUrl || '');
@@ -912,11 +1030,12 @@ export async function loadSheetCellTile(
 
 export function preloadContactSheetPageTiles(
   page: ContactSheetPage,
-  forExport = false
+  forExport = false,
+  upgradePreview = false
 ): Promise<void> {
-  return Promise.all(page.photos.map((p) => loadSheetCellTile(p, forExport))).then(
-    () => undefined
-  );
+  return Promise.all(
+    page.photos.map((p) => loadSheetCellTile(p, forExport, upgradePreview))
+  ).then(() => undefined);
 }
 
 /**
@@ -1211,6 +1330,191 @@ export function computeJustifiedSheetCellRects(
   return rects;
 }
 
+/**
+ * Resolves the best known visual aspect ratio (width/height, after user rotation) for each photo,
+ * preferring decoded tile dimensions, then registered base dimensions, then EXIF/metadata.
+ */
+export function computePhotoAspectList(
+  photos: PhotoAsset[],
+  loadedTiles?: Array<DrawableSource | null | undefined>
+): number[] {
+  return photos.map((photo, idx) => {
+    const rot = (((photo?.rotation || 0) % 360) + 360) % 360;
+    const isRot90 = rot === 90 || rot === 270;
+    const tile = loadedTiles?.[idx];
+    if (tile && tile.width > 0 && tile.height > 0) {
+      const effW = isRot90 ? tile.height : tile.width;
+      const effH = isRot90 ? tile.width : tile.height;
+      return Math.max(0.25, Math.min(4.0, effW / Math.max(1, effH)));
+    }
+    const cachedFull = getCachedFullResTile(photo) || getCachedPreviewHiResTile(photo);
+    if (cachedFull && cachedFull.width > 0 && cachedFull.height > 0) {
+      const effW = isRot90 ? cachedFull.height : cachedFull.width;
+      const effH = isRot90 ? cachedFull.width : cachedFull.height;
+      return Math.max(0.25, Math.min(4.0, effW / Math.max(1, effH)));
+    }
+    const info = getPhotoOrientationInfo(photo);
+    const ratio = info?.ratio;
+    if (ratio && Number.isFinite(ratio) && ratio > 0) {
+      return Math.max(0.25, Math.min(4.0, ratio));
+    }
+    return info?.orientation === 'portrait' ? 2 / 3 : info?.orientation === 'square' ? 1 : 3 / 2;
+  });
+}
+
+/**
+ * Computes an exact tight-fitting canvas aspect ratio preset from photo aspect ratios
+ * so balanced Justified rows fill 100% of width AND height with zero empty black bars.
+ */
+export function computeTightJustifiedAspectFromAspects(
+  aspects: number[],
+  baseLongEdge = 2700,
+  minRatio = 0.5,
+  maxRatio = 2.2
+): AspectRatioPreset {
+  const n = aspects.length;
+  if (n === 0) {
+    return {
+      id: 'custom',
+      label: 'Justified',
+      subtitle: 'Auto-fit',
+      width: 2160,
+      height: 2700,
+    };
+  }
+  const safeAspects = aspects.map((a) =>
+    Number.isFinite(a) && a > 0 ? Math.max(0.35, Math.min(3.0, a)) : 1.5
+  );
+  const prefix: number[] = [0];
+  for (let i = 0; i < n; i++) prefix.push(prefix[i] + safeAspects[i]);
+  const totalAspect = prefix[n];
+  const maxRows = Math.min(n, 4);
+
+  const partitionIntoRows = (rowCount: number): number[][] => {
+    if (rowCount <= 1) return [Array.from({ length: n }, (_, i) => i)];
+    if (rowCount >= n) return Array.from({ length: n }, (_, i) => [i]);
+    const targetSum = totalAspect / rowCount;
+    const dp: number[][] = Array.from({ length: rowCount + 1 }, () =>
+      new Array(n + 1).fill(Infinity)
+    );
+    const split: number[][] = Array.from({ length: rowCount + 1 }, () =>
+      new Array(n + 1).fill(0)
+    );
+    dp[0][0] = 0;
+    for (let r = 1; r <= rowCount; r++) {
+      for (let i = r; i <= n - (rowCount - r); i++) {
+        for (let k = r - 1; k < i; k++) {
+          const sum = prefix[i] - prefix[k];
+          const diff = sum - targetSum;
+          const cost = dp[r - 1][k] + diff * diff;
+          if (cost < dp[r][i]) {
+            dp[r][i] = cost;
+            split[r][i] = k;
+          }
+        }
+      }
+    }
+    const rows: number[][] = [];
+    let end = n;
+    for (let r = rowCount; r >= 1; r--) {
+      const start = split[r][end];
+      const row: number[] = [];
+      for (let idx = start; idx < end; idx++) row.push(idx);
+      rows.unshift(row);
+      end = start;
+    }
+    return rows;
+  };
+
+  let bestAspect = totalAspect;
+  let bestScore = Infinity;
+  for (let rCount = 1; rCount <= maxRows; rCount++) {
+    const rows = partitionIntoRows(rCount);
+    const normHeight = rows.reduce((sum, row) => {
+      const rowAspect = row.reduce((acc, idx) => acc + safeAspects[idx], 0);
+      return sum + 1 / Math.max(0.01, rowAspect);
+    }, 0);
+    const naturalRatio = 1 / Math.max(0.01, normHeight);
+    if (naturalRatio < minRatio * 0.8 || naturalRatio > maxRatio * 1.25) continue;
+    const rowSums = rows.map((row) => row.reduce((acc, idx) => acc + safeAspects[idx], 0));
+    const avgSum = totalAspect / rCount;
+    const balanceVar =
+      rowSums.reduce((acc, s) => acc + Math.abs(s - avgSum) / Math.max(0.1, avgSum), 0) / rCount;
+    const ratioDist = Math.abs(Math.log(naturalRatio));
+    const singleRowPenalty = n >= 4 && rCount === 1 ? 0.85 : 0;
+    const score = ratioDist + balanceVar * 0.45 + singleRowPenalty;
+    if (score < bestScore) {
+      bestScore = score;
+      bestAspect = naturalRatio;
+    }
+  }
+
+  const clampedRatio = Math.max(minRatio, Math.min(maxRatio, bestAspect));
+  const safeLong = Math.max(800, Math.round(baseLongEdge));
+  const toEven = (v: number) => Math.max(2, Math.round(v / 2) * 2);
+  const width = clampedRatio >= 1 ? toEven(safeLong) : toEven(safeLong * clampedRatio);
+  const height = clampedRatio >= 1 ? toEven(safeLong / clampedRatio) : toEven(safeLong);
+  const labelRatio =
+    clampedRatio >= 1 ? `${clampedRatio.toFixed(2)}:1` : `1:${(1 / clampedRatio).toFixed(2)}`;
+  return {
+    id: 'custom',
+    label: `Justified (${labelRatio})`,
+    subtitle: 'Auto-fit rows',
+    width,
+    height,
+  };
+}
+
+/**
+ * Computes a single uniform filename overlay font size for an entire Contact Sheet
+ * so Justified slides with mixed portrait & landscape cell widths ALWAYS render
+ * identical filename badge sizes on every cell.
+ */
+export function computeUniformFilenameFontSize(
+  occupiedRects: Array<{ cellW: number; cellH: number }>,
+  fallbackW: number,
+  fallbackH: number,
+  isJustified: boolean
+): number {
+  if (!isJustified || occupiedRects.length === 0) {
+    return Math.max(11, Math.round(Math.min(fallbackW, fallbackH) * 0.056));
+  }
+  const heights = occupiedRects.map((r) => r.cellH).filter((v) => v > 0);
+  const widths = occupiedRects.map((r) => r.cellW).filter((v) => v > 0).sort((a, b) => a - b);
+  const minH = heights.length > 0 ? Math.min(...heights) : fallbackH;
+  const medianW =
+    widths.length > 0 ? widths[Math.floor(widths.length / 2)] : fallbackW;
+  const refDim = Math.max(180, Math.min(minH, medianW * 1.15));
+  return Math.max(11, Math.round(refDim * 0.054));
+}
+
+/**
+ * Computes the live Contact Sheet preview canvas scale and pixel dimensions so every
+ * resolution step from 480p through 8K shows a real, strictly increasing sharpness upgrade
+ * while capping the interactive preview long edge at 4096px for lean RAM and fast redraws.
+ */
+export function computeContactSheetPreviewRenderSize(
+  exportWidth: number,
+  exportHeight: number,
+  resolutionIndex: number
+): { width: number; height: number; scale: number; maxLongEdge: number } {
+  const safeW = Math.max(2, Number(exportWidth) || 480);
+  const safeH = Math.max(2, Number(exportHeight) || 600);
+  const clampedIdx = Math.max(0, Math.min(6, Math.round(resolutionIndex)));
+  // Strictly monotonic caps across 480p, 720p, 1080p, 2K, 4K, 6K, 8K
+  const PREVIEW_CAP_BY_STEP = [960, 1440, 2160, 2880, 3200, 3648, 4096];
+  const maxLongEdge = PREVIEW_CAP_BY_STEP[clampedIdx] ?? 4096;
+  const longEdge = Math.max(safeW, safeH, 1);
+  const scale = Math.min(1, maxLongEdge / longEdge);
+  const toEven = (v: number) => Math.max(2, Math.round(v / 2) * 2);
+  return {
+    width: toEven(safeW * scale),
+    height: toEven(safeH * scale),
+    scale,
+    maxLongEdge,
+  };
+}
+
 function traceRoundedRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1250,16 +1554,19 @@ export async function renderContactSheetToCanvas(
   selectedCellIndices?: Set<number> | number[],
   filenameStyle: FilenameOverlayStyle = 'blur',
   isCancelled?: () => boolean,
-  watermark?: ContactSheetWatermarkConfig
+  watermark?: ContactSheetWatermarkConfig,
+  onCellRectsComputed?: (rects: SheetCellRect[], canvasW: number, canvasH: number) => void,
+  forcePreview = false,
+  interactiveQuality = false
 ): Promise<void> {
   const width = Math.max(2, Math.round(aspectPreset.width * scale));
   const height = Math.max(2, Math.round(aspectPreset.height * scale));
-  const forExport = scale >= 0.99;
+  const forExport = !forcePreview && scale >= 0.99;
 
-  // Preload all cell tiles in parallel (using lightweight cached tiles for preview,
+  // Preload all cell tiles in parallel (using best cached tiles for instant preview,
   // and full-resolution up to 4096px when exporting)
   const loadedTiles = await Promise.all(
-    page.photos.map((photo) => loadSheetCellTile(photo, forExport))
+    page.photos.map((photo) => loadSheetCellTile(photo, forExport, false))
   );
   if (isCancelled?.()) return;
 
@@ -1270,7 +1577,7 @@ export async function renderContactSheetToCanvas(
   if (!ctx) return;
 
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = forExport ? 'high' : 'medium';
+  ctx.imageSmoothingQuality = forExport ? 'high' : interactiveQuality ? 'medium' : 'high';
 
   const selectedSet =
     !forExport && selectedCellIndices
@@ -1285,15 +1592,7 @@ export async function renderContactSheetToCanvas(
 
   const isJustified = page.layoutMode === 'justified';
   const tileAspectOverrides = isJustified
-    ? loadedTiles.map((tile, idx) => {
-        if (!tile || tile.width <= 0 || tile.height <= 0) return undefined;
-        const p = page.photos[idx];
-        const rot = (((p?.rotation || 0) % 360) + 360) % 360;
-        const isRot90 = rot === 90 || rot === 270;
-        const effW = isRot90 ? tile.height : tile.width;
-        const effH = isRot90 ? tile.width : tile.height;
-        return effW / Math.max(1, effH);
-      })
+    ? computePhotoAspectList(page.photos, loadedTiles)
     : undefined;
 
   const cellRects = isJustified
@@ -1311,10 +1610,18 @@ export async function renderContactSheetToCanvas(
         Boolean(page.autoPackRows)
       );
 
+  if (!forExport && onCellRectsComputed) {
+    onCellRectsComputed(cellRects, width, height);
+  }
+
   // Reusable small scratch canvas for sampling real underlying pixels behind frosted filename pills
   let blurScratchCanvas: HTMLCanvasElement | null = null;
   let blurScratchCtx: CanvasRenderingContext2D | null = null;
   const occupiedCellRects: Array<{ cx: number; cy: number; cellW: number; cellH: number }> = [];
+  const occupiedForFont = cellRects.filter((r) => Boolean(page.photos[r.idx]));
+  const uniformJustifiedFontSize = isJustified
+    ? computeUniformFilenameFontSize(occupiedForFont, width, height, true)
+    : 0;
 
   // Render Each Cell Edge-to-Edge (Zero outer margins, full canvas utilization)
   for (const rect of cellRects) {
@@ -1347,16 +1654,18 @@ export async function renderContactSheetToCanvas(
     const crop = cellCrops[cropKey] || cellCrops[photo.id] || { zoom: 1, panX: 0, panY: 0 };
     const userZoom = Math.max(0.5, Math.min(6, crop.zoom || 1));
 
-    // Seamlessly upgrade to cached full-resolution tile when zoomed in during interactive preview
-    const fullResTile = !forExport && userZoom > 1.05 ? getCachedFullResTile(photo) : null;
-    const tile = fullResTile || loadedTiles[idx];
+    // Always prefer the sharpest already-cached tile at ANY zoom level so zooming back to 100%
+    // never downgrades back to a blurry 420px thumbnail!
+    const tile = !forExport
+      ? getCachedFullResTile(photo) || getCachedPreviewHiResTile(photo) || loadedTiles[idx]
+      : loadedTiles[idx];
     if (tile && tile.width > 0 && tile.height > 0) {
       const rot = (((photo.rotation || 0) % 360) + 360) % 360;
       const isRotated90 = rot === 90 || rot === 270;
       const effW = isRotated90 ? tile.height : tile.width;
       const effH = isRotated90 ? tile.width : tile.height;
 
-      // Calculate base scale so photo fits edge-to-edge ('cover' by default, 'contain' guaranteed in Justified mode)
+      // Calculate base scale so photo fits edge-to-edge ('contain' default / guaranteed in Justified mode)
       const effectiveFitMode: FitMode = isJustified ? 'contain' : fitMode;
       const baseScale =
         effectiveFitMode === 'cover'
@@ -1372,7 +1681,7 @@ export async function renderContactSheetToCanvas(
 
       ctx.save();
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingQuality = interactiveQuality ? 'medium' : 'high';
       ctx.translate(cx + cellW / 2 + offsetX, cy + cellH / 2 + offsetY);
       if (rot !== 0) {
         ctx.rotate((rot * Math.PI) / 180);
@@ -1384,7 +1693,9 @@ export async function renderContactSheetToCanvas(
     // Optional Exact Filename Directly on Bottom of Photo (Plus Jakarta Sans, Outline or Frosted Blur Pill)
     if (showFilename) {
       const labelText = stampExactExtension ? photo.displayFilename : photo.basename;
-      const fontSize = Math.max(11, Math.round(Math.min(cellW, cellH) * 0.056));
+      const fontSize = isJustified
+        ? uniformJustifiedFontSize
+        : computeUniformFilenameFontSize(occupiedForFont, cellW, cellH, false);
       const bottomMargin = Math.max(8, Math.round(fontSize * 0.65));
 
       ctx.save();
@@ -1480,22 +1791,14 @@ export async function renderContactSheetToCanvas(
       ctx.restore();
     }
 
-    // Hairline separator between cells (or active / multi-selected / drop-target border)
-    const isCellSelected =
-      Boolean(selectedSet?.has(idx)) || (activeHoverIndex !== null && activeHoverIndex === idx);
-    if (dropTargetIndex === idx) {
-      ctx.strokeStyle = 'rgba(16, 185, 129, 0.98)';
-      ctx.lineWidth = Math.max(3, Math.round(6 * scale));
-      ctx.strokeRect(cx + 1, cy + 1, cellW - 2, cellH - 2);
-    } else {
-      ctx.strokeStyle = isCellSelected
-        ? 'rgba(245, 158, 11, 0.95)'
-        : 'rgba(0, 0, 0, 0.65)';
-      ctx.lineWidth = isCellSelected
-        ? Math.max(2, Math.round(4 * scale))
-        : Math.max(1, Math.round(1.5 * scale));
-      ctx.strokeRect(cx, cy, cellW, cellH);
-    }
+    // Hairline separator between cells. Active/multi-selection and drop-target borders
+    // render in the GPU-composited CSS overlay with var(--st-accent) for 0ms instant response.
+    void selectedSet;
+    void activeHoverIndex;
+    void dropTargetIndex;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.lineWidth = Math.max(1, Math.round(1.5 * scale));
+    ctx.strokeRect(cx, cy, cellW, cellH);
 
     ctx.restore();
   }

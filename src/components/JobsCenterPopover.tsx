@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Cpu,
   ExternalLink,
+  FileImage,
   FolderOpen,
   FolderOutput,
   LayoutGrid,
@@ -25,6 +26,22 @@ import {
   subscribeBackgroundJobs,
 } from '../utils/backgroundJobs';
 import { tryOpenNativeFolderInExe } from '../utils/folderOpener';
+import { getLumiNative } from '../utils/nativeBridge';
+
+async function tryRevealFileInExplorer(filePath: string, fallbackDir?: string): Promise<void> {
+  const native = getLumiNative();
+  if (native?.revealInExplorer) {
+    try {
+      await native.revealInExplorer(filePath);
+      return;
+    } catch {
+      // Fallback to opening containing folder
+    }
+  }
+  if (fallbackDir) {
+    await tryOpenNativeFolderInExe(fallbackDir);
+  }
+}
 
 interface JobsCenterPopoverProps {
   onNavigateToJob?: (job: BackgroundJob) => void;
@@ -268,9 +285,20 @@ export const JobsCenterPopover: React.FC<JobsCenterPopoverProps> = ({
                       <div className="mt-0.5">{getJobKindIcon(job.kind)}</div>
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-[var(--st-text-primary,#f5f5f5)] truncate">
-                            {job.title}
-                          </span>
+                          <div className="min-w-0 flex items-center gap-1.5">
+                            <span className="text-xs font-medium text-[var(--st-text-primary,#f5f5f5)] truncate">
+                              {job.title}
+                            </span>
+                            {job.projectName && (
+                              <span
+                                data-testid={`job-project-badge-${job.id}`}
+                                title={job.projectName}
+                                className="px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-neutral-800/90 border border-[var(--st-border,#2a2d34)] text-[var(--st-text-secondary,#d4d4d4)] truncate max-w-[96px] shrink-0"
+                              >
+                                {job.projectName}
+                              </span>
+                            )}
+                          </div>
                           <div className="flex items-center gap-1 shrink-0">
                             {getStatusBadge(job)}
                             {isRunning && job.cancellable && (
@@ -315,6 +343,44 @@ export const JobsCenterPopover: React.FC<JobsCenterPopoverProps> = ({
                             {job.errorCount && job.errorCount > 0 ? ` · ${job.errorCount} err` : ''}
                           </span>
                         </div>
+
+                        {(job.exportedFilePath || job.outputDir || job.savedFolderPath) && (
+                          <div className="flex items-center gap-1.5 pt-0.5">
+                            {job.exportedFilePath && (
+                              <button
+                                type="button"
+                                data-testid={`job-show-file-${job.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void tryRevealFileInExplorer(
+                                    job.exportedFilePath!,
+                                    job.outputDir || job.savedFolderPath
+                                  );
+                                }}
+                                className="h-5 px-1.5 rounded bg-[var(--st-bg-elevated,#22252b)] hover:bg-neutral-700 border border-[var(--st-border,#2f333c)] text-[10px] font-medium text-[var(--st-text-primary,#f5f5f5)] inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <FileImage className="w-2.5 h-2.5 text-[var(--st-accent)]" />
+                                <span>Show File</span>
+                              </button>
+                            )}
+                            {(job.outputDir || job.savedFolderPath) && (
+                              <button
+                                type="button"
+                                data-testid={`job-open-folder-${job.id}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void tryOpenNativeFolderInExe(
+                                    (job.outputDir || job.savedFolderPath)!
+                                  );
+                                }}
+                                className="h-5 px-1.5 rounded bg-[var(--st-bg-elevated,#22252b)] hover:bg-neutral-700 border border-[var(--st-border,#2f333c)] text-[10px] font-medium text-[var(--st-text-primary,#f5f5f5)] inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <FolderOpen className="w-2.5 h-2.5 text-[var(--st-accent)]" />
+                                <span>Open Folder</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -355,19 +421,45 @@ export const JobsCenterPopover: React.FC<JobsCenterPopoverProps> = ({
                 )}
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="text-[11.5px] font-semibold text-[var(--st-text-primary,#f5f5f5)] leading-snug">
-                  {notif.title}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="text-[11.5px] font-semibold text-[var(--st-text-primary,#f5f5f5)] leading-snug truncate">
+                    {notif.title}
+                  </div>
+                  {notif.projectName && (
+                    <span
+                      data-testid="hover-notification-project-badge"
+                      title={notif.projectName}
+                      className="px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-neutral-800/90 border border-[var(--st-border,#2a2d34)] text-[var(--st-text-secondary,#d4d4d4)] truncate max-w-[96px] shrink-0"
+                    >
+                      {notif.projectName}
+                    </span>
+                  )}
                 </div>
                 {notif.message && (
                   <div className="text-[10.5px] text-[var(--st-text-muted,#a3a3a3)] leading-snug break-words">
                     {notif.message}
                   </div>
                 )}
-                {(notif.outputDir || notif.actionLabel) && (
-                  <div className="flex items-center gap-1.5 pt-0.5">
+                {(notif.exportedFilePath || notif.outputDir || notif.actionLabel) && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {notif.exportedFilePath && (
+                      <button
+                        type="button"
+                        data-testid="hover-notification-show-file-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void tryRevealFileInExplorer(notif.exportedFilePath!, notif.outputDir);
+                        }}
+                        className="h-5 px-1.5 rounded bg-[var(--st-bg-elevated,#22252b)] hover:bg-neutral-700 border border-[var(--st-border,#2f333c)] text-[10px] font-medium text-[var(--st-text-primary,#f5f5f5)] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <FileImage className="w-2.5 h-2.5 text-[var(--st-accent)]" />
+                        <span>Show File</span>
+                      </button>
+                    )}
                     {notif.outputDir && (
                       <button
                         type="button"
+                        data-testid="hover-notification-open-folder-btn"
                         onClick={(e) => {
                           e.stopPropagation();
                           void tryOpenNativeFolderInExe(notif.outputDir!);

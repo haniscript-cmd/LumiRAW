@@ -27,6 +27,8 @@ export interface BackgroundJob {
   outputDir?: string;
   targetWorkspace?: JobTargetWorkspace;
   targetProjectId?: string;
+  projectName?: string;
+  exportedFilePath?: string;
   message?: string;
   startedAt: number;
   finishedAt?: number;
@@ -44,8 +46,10 @@ export interface HoverNotification {
   createdAt: number;
   durationMs: number;
   outputDir?: string;
+  exportedFilePath?: string;
   targetWorkspace?: JobTargetWorkspace;
   targetProjectId?: string;
+  projectName?: string;
   actionLabel?: string;
   jobId?: string;
   exiting?: boolean;
@@ -148,11 +152,13 @@ export interface CreateBackgroundJobInput {
   done?: number;
   currentFile?: string;
   outputDir?: string;
+  exportedFilePath?: string;
   savedToDisk?: boolean;
   savedPathLabel?: string;
   savedFolderPath?: string;
   targetWorkspace?: JobTargetWorkspace;
   targetProjectId?: string;
+  projectName?: string;
   cancellable?: boolean;
   onCancel?: () => void;
   onOpen?: () => void;
@@ -176,8 +182,10 @@ export function createBackgroundJob(input: CreateBackgroundJobInput): Background
     savedPathLabel: input.savedPathLabel,
     savedFolderPath: input.savedFolderPath,
     outputDir: input.outputDir,
+    exportedFilePath: input.exportedFilePath,
     targetWorkspace: input.targetWorkspace,
     targetProjectId: input.targetProjectId,
+    projectName: input.projectName,
     startedAt: Date.now(),
     cancellable: Boolean(input.cancellable ?? Boolean(input.onCancel)),
   };
@@ -222,6 +230,8 @@ export function updateBackgroundJob(
       | 'savedFolderPath'
       | 'exportedSubfolders'
       | 'outputDir'
+      | 'exportedFilePath'
+      | 'projectName'
       | 'message'
     >
   >
@@ -346,8 +356,10 @@ export interface PushHoverNotificationInput {
   kind?: BackgroundJobKind | 'editor-launch';
   durationMs?: number;
   outputDir?: string;
+  exportedFilePath?: string;
   targetWorkspace?: JobTargetWorkspace;
   targetProjectId?: string;
+  projectName?: string;
   actionLabel?: string;
   jobId?: string;
   onAction?: () => void;
@@ -422,8 +434,10 @@ export function pushHoverNotification(input: PushHoverNotificationInput): HoverN
     createdAt: Date.now(),
     durationMs,
     outputDir: input.outputDir,
+    exportedFilePath: input.exportedFilePath,
     targetWorkspace: input.targetWorkspace,
     targetProjectId: input.targetProjectId,
+    projectName: input.projectName,
     actionLabel: input.actionLabel,
     jobId: input.jobId,
     exiting: false,

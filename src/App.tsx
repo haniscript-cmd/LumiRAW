@@ -917,37 +917,46 @@ export default function App() {
   const activeProjectIdRef = useRef(activeProjectId);
   activeProjectIdRef.current = activeProjectId;
   const extractionRunSeqRef = useRef(0);
-  const extractionRunRef = useRef<{
-    projectId: string;
-    runId: number;
-    abortController: AbortController;
-  } | null>(null);
-  const extractionJobIdRef = useRef<string | null>(null);
+  const extractionRunsRef = useRef<
+    Map<
+      string,
+      {
+        projectId: string;
+        runId: number;
+        abortController: AbortController;
+        jobId: string | null;
+      }
+    >
+  >(new Map());
 
   const cancelActiveExtraction = useCallback((targetProjectId?: string) => {
-    const current = extractionRunRef.current;
-    const pid = targetProjectId || current?.projectId;
-    if (current && (!targetProjectId || current.projectId === targetProjectId)) {
-      if (!current.abortController.signal.aborted) {
-        current.abortController.abort();
+    if (targetProjectId) {
+      const current = extractionRunsRef.current.get(targetProjectId);
+      if (current) {
+        if (!current.abortController.signal.aborted) {
+          current.abortController.abort();
+        }
+        extractionRunsRef.current.delete(targetProjectId);
+        if (current.jobId) {
+          completeBackgroundJob(current.jobId, { status: 'cancelled' });
+        }
       }
-      extractionRunRef.current = null;
-      setImportProgress(null);
-      if (extractionJobIdRef.current) {
-        completeBackgroundJob(extractionJobIdRef.current, { status: 'cancelled' });
-        extractionJobIdRef.current = null;
+      setImportProgress((prev) => (prev && prev.projectId === targetProjectId ? null : prev));
+      rawThumbQueueRef.current.cancelProject(targetProjectId);
+      return;
+    }
+
+    for (const [pid, run] of Array.from(extractionRunsRef.current.entries())) {
+      if (!run.abortController.signal.aborted) {
+        run.abortController.abort();
+      }
+      extractionRunsRef.current.delete(pid);
+      if (run.jobId) {
+        completeBackgroundJob(run.jobId, { status: 'cancelled' });
       }
     }
-    if (pid) {
-      rawThumbQueueRef.current.cancelProject(pid);
-    } else {
-      rawThumbQueueRef.current.cancelAll();
-      setImportProgress(null);
-      if (extractionJobIdRef.current) {
-        completeBackgroundJob(extractionJobIdRef.current, { status: 'cancelled' });
-        extractionJobIdRef.current = null;
-      }
-    }
+    rawThumbQueueRef.current.cancelAll();
+    setImportProgress(null);
   }, []);
 
   const workerPoolRef = useRef<NefWorkerPool | null>(null);
@@ -1573,6 +1582,8 @@ export default function App() {
   } | null>(null);
   const lastSearchQueryRef = useRef(searchQuery);
   const gridScrollTopRef = useRef(0);
+  const savedCatalogScrollTopRef = useRef(0);
+  const prevActiveWorkspaceRef = useRef<WorkspaceId>(activeWorkspace);
   const restoreGridScrollTopRef = useRef<number | null>(null);
   const restoreScrollSeqRef = useRef(0);
   const [restoreScrollRequest, setRestoreScrollRequest] = useState<{ seq: number; top: number } | null>(null);
@@ -1581,7 +1592,23 @@ export default function App() {
 
   const handleGridScrollTopChange = useCallback((top: number) => {
     gridScrollTopRef.current = top;
-  }, []);
+    if (activeWorkspace === 'catalog') {
+      savedCatalogScrollTopRef.current = top;
+    }
+  }, [activeWorkspace]);
+
+  useEffect(() => {
+    const prev = prevActiveWorkspaceRef.current;
+    prevActiveWorkspaceRef.current = activeWorkspace;
+    if (prev === 'catalog' && activeWorkspace !== 'catalog') {
+      savedCatalogScrollTopRef.current = gridScrollTopRef.current;
+    } else if (prev !== 'catalog' && activeWorkspace === 'catalog') {
+      const targetTop = savedCatalogScrollTopRef.current;
+      restoreGridScrollTopRef.current = targetTop;
+      const nextSeq = ++restoreScrollSeqRef.current;
+      setRestoreScrollRequest({ seq: nextSeq, top: targetTop });
+    }
+  }, [activeWorkspace]);
 
   // Synchronous search updater so clearing search restores scrollTop & selection in the EXACT same render cycle
   const handleSearchQueryChange = useCallback((nextRaw: string) => {
@@ -1713,10 +1740,8 @@ export default function App() {
         p.id === activeProjectId ? { ...p, updatedAt: Date.now() } : p
       );
 
-      // Abort any ongoing extraction bound to the project we are leaving
-      cancelActiveExtraction(activeProjectId);
+      // Keep background extraction jobs alive across project switches
       activeProjectIdRef.current = target.id;
-      clearTrueFullResPreviewCache();
       setActiveProjectId(target.id);
       void flushSessionNow({ projects: snapshotToStore, activeProjectId: target.id });
       startTransition(() => {
@@ -1753,7 +1778,7 @@ export default function App() {
       });
       notifyStatus(`Switched to project "${target.name}" (${target.photos.length} photos)`);
     },
-    [activeProjectId, syncedProjects, notifyStatus, cancelActiveExtraction, flushSessionNow]
+    [activeProjectId, syncedProjects, notifyStatus, flushSessionNow]
   );
 
   const handleOpenEditProjectModal = useCallback((projId: string) => {
@@ -3930,24 +3955,34 @@ export default function App() {
         return;
       }
 
-      // Bind this extraction run to the current projectId + AbortController
+      // Bind this extraction run to the owning projectId + AbortController so it survives project switches
       const runProjectId = activeProjectIdRef.current;
+      const runProjectName = syncedProjects.find((p) => p.id === runProjectId)?.name;
       const runId = ++extractionRunSeqRef.current;
       const runAbortController = new AbortController();
       const runSignal = runAbortController.signal;
-      if (extractionRunRef.current) {
-        extractionRunRef.current.abortController.abort();
-        rawThumbQueueRef.current.cancelProject(extractionRunRef.current.projectId);
+      const prevRunForProject = extractionRunsRef.current.get(runProjectId);
+      if (prevRunForProject) {
+        prevRunForProject.abortController.abort();
+        rawThumbQueueRef.current.cancelProject(runProjectId);
+        if (prevRunForProject.jobId) {
+          completeBackgroundJob(prevRunForProject.jobId, { status: 'cancelled' });
+        }
       }
-      extractionRunRef.current = {
+      const runEntry: {
+        projectId: string;
+        runId: number;
+        abortController: AbortController;
+        jobId: string | null;
+      } = {
         projectId: runProjectId,
         runId,
         abortController: runAbortController,
+        jobId: null,
       };
+      extractionRunsRef.current.set(runProjectId, runEntry);
       const isRunStale = () =>
-        runSignal.aborted ||
-        activeProjectIdRef.current !== runProjectId ||
-        extractionRunRef.current?.runId !== runId;
+        runSignal.aborted || extractionRunsRef.current.get(runProjectId)?.runId !== runId;
 
       const total = assetsToExtract.length;
       logInfo('preview', `Starting preview extraction batch (${total} photos)`);
@@ -3960,7 +3995,8 @@ export default function App() {
       const extractJob = createBackgroundJob({
         kind: 'preview-extract',
         title: 'Preview Extraction',
-        subtitle: syncedProjects.find((p) => p.id === runProjectId)?.name,
+        subtitle: runProjectName,
+        projectName: runProjectName,
         total,
         done: 0,
         currentFile: assetsToExtract[0].displayFilename,
@@ -3969,7 +4005,7 @@ export default function App() {
         cancellable: true,
         onCancel: () => cancelActiveExtraction(runProjectId),
       });
-      extractionJobIdRef.current = extractJob.id;
+      runEntry.jobId = extractJob.id;
 
       let completed = 0;
       let failed = 0;
@@ -4002,22 +4038,23 @@ export default function App() {
         }
         if (progressCleared) return;
         progressCleared = true;
-        if (extractionRunRef.current?.runId === runId) {
-          extractionRunRef.current = null;
+        if (extractionRunsRef.current.get(runProjectId)?.runId === runId) {
+          extractionRunsRef.current.delete(runProjectId);
         }
         setImportProgress((prev) =>
           !prev || prev.projectId === runProjectId ? null : prev
         );
-        if (extractionJobIdRef.current === extractJob.id) {
+        if (runEntry.jobId === extractJob.id) {
           completeBackgroundJob(extractJob.id, {
             status: runSignal.aborted ? 'cancelled' : 'completed',
             done: completed,
             errorCount: failed,
+            projectName: runProjectName,
             message: runSignal.aborted
               ? `Stopped at ${completed} / ${total}`
               : `Extracted ${completed} preview${completed === 1 ? '' : 's'}`,
           });
-          extractionJobIdRef.current = null;
+          runEntry.jobId = null;
         }
       };
 
@@ -4030,6 +4067,70 @@ export default function App() {
         { once: true }
       );
 
+      const applyBatchToPhotos = (
+        prev: PhotoAsset[],
+        batch: Map<
+          string,
+          {
+            thumbUrl: string;
+            fullUrl: string;
+            thumbBlob?: Blob;
+            fullBlob?: Blob;
+            extractedByteLength: number;
+            dimensions: string;
+            width?: number;
+            height?: number;
+            orientationDegrees: number;
+            exifOrientation?: number;
+            imageHasExifOrientation?: boolean;
+            exif?: ExtractedExifFields;
+          }
+        >
+      ) =>
+        prev.map((p) => {
+          const upd = batch.get(p.id);
+          if (!upd) return p;
+          const hasSavedRot = Boolean(
+            savedSession &&
+              (savedSession.assignments[p.basename] ||
+                savedSession.assignments[p.displayFilename])
+          );
+          const nextRotation = resolveSafePhotoRotation({
+            existingRotation: p.rotation || 0,
+            hasSavedUserRotation: hasSavedRot,
+            exifOrientationDegrees: upd.orientationDegrees,
+            imageHasExifOrientation: Boolean(upd.imageHasExifOrientation),
+          });
+          const nextWidth = upd.width && upd.width > 0 ? upd.width : p.width;
+          const nextHeight = upd.height && upd.height > 0 ? upd.height : p.height;
+          const nextAspectRatio =
+            nextWidth && nextHeight ? nextWidth / nextHeight : p.aspectRatio;
+          return {
+            ...p,
+            thumbnailUrl: upd.thumbUrl,
+            fullResUrl: upd.fullUrl,
+            thumbBlob: upd.thumbBlob ?? p.thumbBlob,
+            fullBlob: upd.fullBlob ?? p.fullBlob,
+            extractedJpegSize: upd.extractedByteLength,
+            width: nextWidth,
+            height: nextHeight,
+            aspectRatio: nextAspectRatio,
+            rotation: nextRotation,
+            exifOrientation: upd.exifOrientation ?? p.exifOrientation ?? 1,
+            orientationSchemaVersion: CURRENT_ORIENTATION_SCHEMA_VERSION,
+            needsOrientationRefresh: false,
+            exif: {
+              camera: upd.exif?.camera || p.exif.camera,
+              lens: upd.exif?.lens || p.exif.lens,
+              focalLength: upd.exif?.focalLength || p.exif.focalLength,
+              aperture: upd.exif?.aperture || p.exif.aperture,
+              shutterSpeed: upd.exif?.shutterSpeed || p.exif.shutterSpeed,
+              iso: upd.exif?.iso || p.exif.iso,
+              dimensions: upd.dimensions || p.exif.dimensions,
+            },
+          };
+        });
+
       const flushBatch = (isFinal: boolean) => {
         if (flushTimer !== null) {
           window.clearTimeout(flushTimer);
@@ -4040,20 +4141,24 @@ export default function App() {
           clearRunProgress();
           return;
         }
+        const isViewingRunProject = activeProjectIdRef.current === runProjectId;
         if (isFinal || completed >= total) {
           clearRunProgress();
         } else {
-          setImportProgress({
-            processed: completed,
-            total,
-            activeFilename: latestFilename,
-            projectId: runProjectId,
-          });
+          if (isViewingRunProject) {
+            setImportProgress({
+              processed: completed,
+              total,
+              activeFilename: latestFilename,
+              projectId: runProjectId,
+            });
+          }
           updateBackgroundJob(extractJob.id, {
             done: completed,
             total,
             currentFile: latestFilename,
             errorCount: failed,
+            projectName: runProjectName,
           });
         }
 
@@ -4063,51 +4168,17 @@ export default function App() {
 
         React.startTransition(() => {
           if (isRunStale()) return;
-          setPhotos((prev) =>
-            prev.map((p) => {
-              const upd = batch.get(p.id);
-              if (!upd) return p;
-              const hasSavedRot = Boolean(
-                savedSession &&
-                  (savedSession.assignments[p.basename] ||
-                    savedSession.assignments[p.displayFilename])
-              );
-              const nextRotation = resolveSafePhotoRotation({
-                existingRotation: p.rotation || 0,
-                hasSavedUserRotation: hasSavedRot,
-                exifOrientationDegrees: upd.orientationDegrees,
-                imageHasExifOrientation: Boolean(upd.imageHasExifOrientation),
-              });
-              const nextWidth = upd.width && upd.width > 0 ? upd.width : p.width;
-              const nextHeight = upd.height && upd.height > 0 ? upd.height : p.height;
-              const nextAspectRatio =
-                nextWidth && nextHeight ? nextWidth / nextHeight : p.aspectRatio;
-              return {
-                ...p,
-                thumbnailUrl: upd.thumbUrl,
-                fullResUrl: upd.fullUrl,
-                thumbBlob: upd.thumbBlob ?? p.thumbBlob,
-                fullBlob: upd.fullBlob ?? p.fullBlob,
-                extractedJpegSize: upd.extractedByteLength,
-                width: nextWidth,
-                height: nextHeight,
-                aspectRatio: nextAspectRatio,
-                rotation: nextRotation,
-                exifOrientation: upd.exifOrientation ?? p.exifOrientation ?? 1,
-                orientationSchemaVersion: CURRENT_ORIENTATION_SCHEMA_VERSION,
-                needsOrientationRefresh: false,
-                exif: {
-                  camera: upd.exif?.camera || p.exif.camera,
-                  lens: upd.exif?.lens || p.exif.lens,
-                  focalLength: upd.exif?.focalLength || p.exif.focalLength,
-                  aperture: upd.exif?.aperture || p.exif.aperture,
-                  shutterSpeed: upd.exif?.shutterSpeed || p.exif.shutterSpeed,
-                  iso: upd.exif?.iso || p.exif.iso,
-                  dimensions: upd.dimensions || p.exif.dimensions,
-                },
-              };
-            })
-          );
+          if (activeProjectIdRef.current === runProjectId) {
+            setPhotos((prev) => applyBatchToPhotos(prev, batch));
+          } else {
+            setProjects((prev) =>
+              prev.map((proj) =>
+                proj.id === runProjectId
+                  ? { ...proj, photos: applyBatchToPhotos(proj.photos, batch) }
+                  : proj
+              )
+            );
+          }
         });
       };
 
@@ -4468,7 +4539,7 @@ export default function App() {
   const autoHealMissingThumbnails = useCallback(
     (targetPhotos: PhotoAsset[], forceRetry = false) => {
       if (targetPhotos.length === 0) return;
-      if (extractionRunRef.current?.projectId === activeProjectIdRef.current) return;
+      if (extractionRunsRef.current.has(activeProjectIdRef.current)) return;
       const liveUrls = liveObjectUrlsSetRef.current;
       const instantBlobUrlUpdates = new Map<string, string>();
       const instantMediaUrlUpdates = new Map<string, string>();
@@ -9180,7 +9251,7 @@ export default function App() {
       )}
 
       {/* Real-time Non-Blocking Web Worker Import & Universal RAW Thumbnail Progress Bar */}
-      {importProgress && (
+      {importProgress && importProgress.projectId === activeProjectId && (
         <div
           role="status"
           aria-live="polite"
@@ -9222,8 +9293,11 @@ export default function App() {
 
       {/* Main Full-Window Workspace Area */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative">
-        {activeWorkspace === 'catalog' && (
-        <>
+        <div
+          style={{ display: activeWorkspace === 'catalog' ? undefined : 'none' }}
+          aria-hidden={activeWorkspace !== 'catalog'}
+          className="flex-1 min-h-0 flex overflow-hidden relative w-full h-full"
+        >
         {/* Zone 1: Left Resizable & Collapsible Column (Catalog | Folders flush under PROJECTS bar) */}
         <div
           data-testid="left-sidebar-column"
@@ -9649,8 +9723,7 @@ export default function App() {
             </p>
           </div>
         )}
-        </>
-        )}
+        </div>
 
         {/* Full-Window Workspace 2: Contact Sheet Studio (Ctrl+Shift+E) */}
         {activeWorkspace === 'contact-sheet' && (

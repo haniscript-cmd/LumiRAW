@@ -34,6 +34,8 @@ import { processRawBlobToJpeg } from './rawConverter';
 import { createZipArchiveBlob, ZipEntryInput } from './zipBuilder';
 import {
   canvasToJpegBlob,
+  computePhotoAspectList,
+  computeTightJustifiedAspectFromAspects,
   preloadContactSheetPageTiles,
   renderContactSheetToCanvas,
 } from './contactSheetRenderer';
@@ -184,6 +186,7 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
     savedPathLabel: destLabel,
     targetWorkspace: 'export-organize',
     targetProjectId: projectId,
+    projectName,
     cancellable: true,
     onCancel: () => controller.abort(),
   });
@@ -198,6 +201,7 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
     jobId: job.id,
     targetWorkspace: 'export-organize',
     targetProjectId: projectId,
+    projectName,
   });
 
   void (async () => {
@@ -490,11 +494,14 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
           jobId: job.id,
           targetWorkspace: 'export-organize',
           targetProjectId: projectId,
+          projectName,
         });
       } else {
         if (rememberExportDirectories && native && destDir) {
           saveLastExportDir(destDir);
         }
+        const singleExportedFilePath =
+          native && exportedRecords.length === 1 ? exportedRecords[0].absPath : undefined;
         onCompleted?.({
           createdFolderNames: Array.from(createdFolderNames),
           writtenCount: written,
@@ -511,6 +518,8 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
           movedCount: moved,
           errorCount: errors,
           outputDir: native && destDir ? destDir : undefined,
+          exportedFilePath: singleExportedFilePath,
+          projectName,
           message: summaryMsg,
         });
         pushHoverNotification({
@@ -521,16 +530,18 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
           kind: 'export',
           durationMs: 6000,
           outputDir: native && destDir ? destDir : undefined,
+          exportedFilePath: singleExportedFilePath,
           jobId: job.id,
           targetWorkspace: 'export-organize',
           targetProjectId: projectId,
+          projectName,
           actionLabel: 'View Export',
         });
         notifyStatus?.(`Export & Organize complete: ${written} file(s) written.`);
       }
     } catch (err: any) {
       const msg = err?.message || 'Export failed unexpectedly.';
-      failBackgroundJob(job.id, msg, { errorCount: Math.max(1, errors) });
+      failBackgroundJob(job.id, msg, { errorCount: Math.max(1, errors), projectName });
       pushHoverNotification({
         id: `err_${job.id}`,
         title: 'Export failed',
@@ -541,6 +552,7 @@ export function startPersistentExportJob(params: PersistentExportJobParams): str
         jobId: job.id,
         targetWorkspace: 'export-organize',
         targetProjectId: projectId,
+        projectName,
       });
     } finally {
       if (activeExportAbort === controller) {
@@ -637,6 +649,7 @@ export function startPersistentContactSheetJob(
     outputDir: targetNativeDir || undefined,
     targetWorkspace: 'contact-sheet',
     targetProjectId: projectId,
+    projectName,
     cancellable: true,
     onCancel: () => controller.abort(),
   });
@@ -652,6 +665,7 @@ export function startPersistentContactSheetJob(
       jobId: job.id,
       targetWorkspace: 'contact-sheet',
       targetProjectId: projectId,
+      projectName,
     });
   }
 
@@ -684,6 +698,7 @@ export function startPersistentContactSheetJob(
     let completed = 0;
     let savedLabel = folderLabel;
     let savedFolder = targetNativeDir || undefined;
+    let singleExportedFilePath: string | undefined;
     try {
       const createdSubfolders = new Set<string>();
       const exportedRecords: ExportedFileRecord[] = [];
@@ -705,7 +720,10 @@ export function startPersistentContactSheetJob(
           currentFile: page.outputFilename,
         });
 
-        const baseExportAspect = page.aspectPreset || globalAspectPreset;
+        const baseExportAspect =
+          page.layoutMode === 'justified' && page.photos.length > 0
+            ? computeTightJustifiedAspectFromAspects(computePhotoAspectList(page.photos))
+            : page.aspectPreset || globalAspectPreset;
         const exportDims = scalePresetToResolution(
           baseExportAspect.width,
           baseExportAspect.height,
@@ -754,6 +772,7 @@ export function startPersistentContactSheetJob(
           if (isSingle) {
             savedLabel = targetAbsPath;
             savedFolder = joinNativePath(targetNativeDir, subFolder);
+            singleExportedFilePath = targetAbsPath;
           }
           if (page.photos[0]) {
             exportedRecords.push({
@@ -852,6 +871,7 @@ export function startPersistentContactSheetJob(
           jobId: job.id,
           targetWorkspace: 'contact-sheet',
           targetProjectId: projectId,
+          projectName,
         });
       } else {
         completeBackgroundJob(job.id, {
@@ -863,6 +883,8 @@ export function startPersistentContactSheetJob(
           savedFolderPath: savedFolder,
           exportedSubfolders: exportedSubfoldersList,
           outputDir: savedFolder,
+          exportedFilePath: singleExportedFilePath,
+          projectName,
           message: `Saved ${completed} sheet${completed === 1 ? '' : 's'}`,
         });
         pushHoverNotification({
@@ -873,15 +895,17 @@ export function startPersistentContactSheetJob(
           kind: 'contact-sheet',
           durationMs: 6000,
           outputDir: savedFolder,
+          exportedFilePath: singleExportedFilePath,
           jobId: job.id,
           targetWorkspace: 'contact-sheet',
           targetProjectId: projectId,
+          projectName,
           actionLabel: 'Open Sheets',
         });
       }
     } catch (err: any) {
       const msg = err?.message || 'Contact Sheet export failed.';
-      failBackgroundJob(job.id, msg, { done: completed, errorCount: 1 });
+      failBackgroundJob(job.id, msg, { done: completed, errorCount: 1, projectName });
       pushHoverNotification({
         id: `err_${job.id}`,
         title: 'Contact Sheet export failed',
@@ -892,6 +916,7 @@ export function startPersistentContactSheetJob(
         jobId: job.id,
         targetWorkspace: 'contact-sheet',
         targetProjectId: projectId,
+        projectName,
       });
     } finally {
       if (activeContactSheetAbort === controller) {

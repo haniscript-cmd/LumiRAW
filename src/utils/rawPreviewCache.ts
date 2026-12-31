@@ -6,6 +6,7 @@ import {
 } from './nefExtractor';
 import { decodeFullRawSensorToBlob } from './rawConverter';
 import { buildLumiMediaUrl, getLumiNative } from './nativeBridge';
+import { bakeUprightImageBlob } from './imageBaking';
 import { logDebug, logError, logInfo, logWarn } from './debugLogger';
 
 export type FullResPreviewSource =
@@ -514,13 +515,38 @@ export async function resolveTrueFullResPreview(
 
             const copy = new Uint8Array(bytes.byteLength);
             copy.set(bytes);
-            const previewBlob = new Blob([copy], { type: ipcRes.mimeType || 'image/jpeg' });
+            let previewBlob = new Blob([copy], { type: ipcRes.mimeType || 'image/jpeg' });
             const rawDeg = (((ipcRes.orientationDegrees || 0) % 360) + 360) % 360;
-            const rawW = embDims?.width || 0;
-            const rawH = embDims?.height || 0;
-            const needsSwap = (rawDeg === 90 || rawDeg === 270) && rawW > rawH && rawH > 0;
-            const finalW = needsSwap ? rawH : rawW;
-            const finalH = needsSwap ? rawW : rawH;
+            const rawOrient = Number(ipcRes.orientation) || 1;
+            let rawW = embDims?.width || 0;
+            let rawH = embDims?.height || 0;
+            let finalW = rawW;
+            let finalH = rawH;
+
+            // Safety net: if native sharp wasn't available to physically bake portrait bytes
+            // upright in main process, bake them upright in canvas so Loupe/Split NEVER flicker sideways.
+            if (!ipcRes.bakedUpright && (rawOrient >= 2 || rawDeg !== 0)) {
+              const baked = await bakeUprightImageBlob(previewBlob, {
+                orientationDegrees: rawDeg,
+                embeddedHasExifOrientation: Boolean(ipcRes.embeddedHasExifOrientation),
+                maxLongEdge: 0,
+                quality: 0.94,
+              });
+              previewBlob = baked.blob;
+              if (baked.width > 0 && baked.height > 0) {
+                finalW = baked.width;
+                finalH = baked.height;
+              } else {
+                const needsSwap = (rawDeg === 90 || rawDeg === 270) && rawW > rawH && rawH > 0;
+                finalW = needsSwap ? rawH : rawW;
+                finalH = needsSwap ? rawW : rawH;
+              }
+            } else {
+              const needsSwap = (rawDeg === 90 || rawDeg === 270) && rawW > rawH && rawH > 0;
+              finalW = needsSwap ? rawH : rawW;
+              finalH = needsSwap ? rawW : rawH;
+            }
+
             const objectUrl = URL.createObjectURL(previewBlob);
             const entry: FullResPreviewEntry = {
               photoId: photo.id,

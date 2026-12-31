@@ -194,6 +194,63 @@ function getSharp() {
 // Eagerly initialize when present so first RAW conversion pays zero load latency
 getSharp();
 
+/**
+ * Physically rotates non-1 orientation RAW embedded JPEGs upright (EXIF Orientation = 1)
+ * using sharp (with cache disabled) so Chromium <img>, Loupe, Split, Contact Sheet zoom,
+ * and 4K/8K exports ALWAYS render portrait photos upright with zero flicker or EXIF mismatch.
+ * Landscape photos (orientation === 1) pass through untouched in 0ms.
+ */
+async function bakeUprightFullResIfNeeded(res) {
+  if (!res || !res.ok || !res.jpegBuffer) return res;
+  const orient = Number(res.orientation) || 1;
+  const deg = (((Number(res.orientationDegrees) || 0) % 360) + 360) % 360;
+  if (orient <= 1 && deg === 0) {
+    return { ...res, bakedUpright: true };
+  }
+  const sharpMod = getSharp();
+  if (!sharpMod) {
+    return { ...res, bakedUpright: false };
+  }
+  try {
+    const hasTag = Boolean(res.embeddedHasExifOrientation);
+    const swapAxes = orient >= 5 && orient <= 8;
+    const meta = await sharpMod(res.jpegBuffer, { failOn: 'none' }).metadata();
+    const rawW = Number(meta && meta.width) || 0;
+    const rawH = Number(meta && meta.height) || 0;
+    const alreadyPortraitPixels = swapAxes && rawW > 0 && rawH > 0 && rawW < rawH;
+
+    let pipeline = sharpMod(res.jpegBuffer, { failOn: 'none' });
+    if (alreadyPortraitPixels) {
+      // Embedded pixels are already portrait; only normalize EXIF orientation to 1.
+      pipeline = pipeline;
+    } else if (orient === 2 || orient === 4 || orient === 5 || orient === 7) {
+      pipeline = pipeline.rotate();
+    } else if (deg !== 0) {
+      pipeline = pipeline.rotate(deg);
+    } else if (hasTag) {
+      pipeline = pipeline.rotate();
+    }
+
+    const out = await pipeline
+      .withMetadata({ orientation: 1 })
+      .jpeg({ quality: 94, mozjpeg: false })
+      .toBuffer({ resolveWithObject: true });
+    return {
+      ...res,
+      jpegBuffer: out.data,
+      width: out.info.width || res.width || 0,
+      height: out.info.height || res.height || 0,
+      orientation: 1,
+      orientationDegrees: 0,
+      embeddedHasExifOrientation: false,
+      bakedUpright: true,
+    };
+  } catch (err) {
+    writeMainLog('warn', 'raw', 'bakeUprightFullResIfNeeded fell back to EXIF tag', err?.message || String(err));
+    return { ...res, bakedUpright: false };
+  }
+}
+
 const GITHUB_UPDATE_OWNER = 'haniscript-cmd';
 const GITHUB_UPDATE_REPO = 'LumiRAW';
 const GITHUB_UPDATE_FEED_URL = `https://github.com/${GITHUB_UPDATE_OWNER}/${GITHUB_UPDATE_REPO}/releases/latest/download`;
@@ -573,12 +630,13 @@ function registerLumiMediaProtocol() {
       const ext = path.extname(resolved).toLowerCase();
 
       if (isFullResRoute && ALLOWED_RAW_EXTENSIONS.has(ext)) {
-        const res = await extractRawFullResFromDisk(resolved);
-        if (!res.ok || !res.jpegBuffer) {
-          writeMainLog('warn', 'raw', `lumi-media fullres failed [${ext.slice(1).toUpperCase()}] ${path.basename(resolved)}`, res.error || 'No displayable embedded JPEG');
-          return new Response(res.error || 'No embedded full-res JPEG preview', { status: 404 });
+        const rawRes = await extractRawFullResFromDisk(resolved);
+        if (!rawRes.ok || !rawRes.jpegBuffer) {
+          writeMainLog('warn', 'raw', `lumi-media fullres failed [${ext.slice(1).toUpperCase()}] ${path.basename(resolved)}`, rawRes.error || 'No displayable embedded JPEG');
+          return new Response(rawRes.error || 'No embedded full-res JPEG preview', { status: 404 });
         }
-        writeMainLog('info', 'preview', `Served full-res RAW preview [${ext.slice(1).toUpperCase()}] ${path.basename(resolved)} (${res.width || 0}x${res.height || 0}, ${Math.round(res.jpegBuffer.byteLength / 1024)} KB)`);
+        const res = await bakeUprightFullResIfNeeded(rawRes);
+        writeMainLog('info', 'preview', `Served full-res RAW preview [${ext.slice(1).toUpperCase()}] ${path.basename(resolved)} (${res.width || 0}x${res.height || 0}, ${Math.round(res.jpegBuffer.byteLength / 1024)} KB, baked=${res.bakedUpright ? 1 : 0})`);
         return new Response(res.jpegBuffer, {
           status: 200,
           headers: {
@@ -588,6 +646,7 @@ function registerLumiMediaProtocol() {
             'X-Lumi-Width': String(res.width || 0),
             'X-Lumi-Height': String(res.height || 0),
             'X-Lumi-Orientation': String(res.orientationDegrees || 0),
+            'X-Lumi-Baked-Upright': res.bakedUpright ? '1' : '0',
             'X-Lumi-Source': String(res.source || 'embedded-largest'),
           },
         });
@@ -1931,23 +1990,25 @@ ipcMain.handle('raw:getFullResPreview', async (_event, filePath) => {
       return { ok: false, error: `Unsupported extension for full-res preview: ${ext}` };
     }
 
-    const res = await extractRawFullResFromDisk(resolved);
-    const fmt = res.format || ext.slice(1).toUpperCase();
-    if (!res.ok || !res.jpegBuffer) {
-      writeMainLog('warn', 'raw', `No full-res embedded JPEG [${fmt}] ${path.basename(resolved)}`, res.error || 'source=none');
+    const rawRes = await extractRawFullResFromDisk(resolved);
+    const fmt = rawRes.format || ext.slice(1).toUpperCase();
+    if (!rawRes.ok || !rawRes.jpegBuffer) {
+      writeMainLog('warn', 'raw', `No full-res embedded JPEG [${fmt}] ${path.basename(resolved)}`, rawRes.error || 'source=none');
       return {
         ok: false,
         source: 'none',
-        error: res.error || 'No displayable full-res embedded JPEG found',
-        fileSize: res.fileSize,
-        exif: res.exif || {},
+        error: rawRes.error || 'No displayable full-res embedded JPEG found',
+        fileSize: rawRes.fileSize,
+        exif: rawRes.exif || {},
       };
     }
+
+    const res = await bakeUprightFullResIfNeeded(rawRes);
 
     writeMainLog(
       'info',
       'preview',
-      `raw:getFullResPreview [${fmt}] ${path.basename(resolved)} -> ${res.width || 0}x${res.height || 0} (${Math.round(res.jpegBuffer.byteLength / 1024)} KB)`
+      `raw:getFullResPreview [${fmt}] ${path.basename(resolved)} -> ${res.width || 0}x${res.height || 0} (${Math.round(res.jpegBuffer.byteLength / 1024)} KB, baked=${res.bakedUpright ? 1 : 0})`
     );
 
     return {
@@ -1959,6 +2020,7 @@ ipcMain.handle('raw:getFullResPreview', async (_event, filePath) => {
       orientation: res.orientation || 1,
       orientationDegrees: res.orientationDegrees || 0,
       embeddedHasExifOrientation: Boolean(res.embeddedHasExifOrientation),
+      bakedUpright: Boolean(res.bakedUpright),
       fileSize: res.fileSize || 0,
       source: res.source || 'embedded-largest',
       exif: res.exif || {},

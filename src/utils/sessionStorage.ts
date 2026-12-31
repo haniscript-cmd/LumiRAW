@@ -358,6 +358,16 @@ function serializePhotosForStorage(photos: PhotoAsset[]) {
     rejected: p.rejected,
     rating: p.rating,
     rotation: p.rotation || 0,
+    ...(typeof p.exifOrientation === 'number' ? { exifOrientation: p.exifOrientation } : {}),
+    ...(typeof p.width === 'number' && p.width > 0 ? { width: p.width } : {}),
+    ...(typeof p.height === 'number' && p.height > 0 ? { height: p.height } : {}),
+    ...(typeof p.aspectRatio === 'number' && p.aspectRatio > 0 ? { aspectRatio: p.aspectRatio } : {}),
+    ...(typeof p.orientationSchemaVersion === 'number'
+      ? { orientationSchemaVersion: p.orientationSchemaVersion }
+      : {}),
+    ...(typeof p.needsOrientationRefresh === 'boolean'
+      ? { needsOrientationRefresh: p.needsOrientationRefresh }
+      : {}),
     exif: p.exif,
     extractedJpegSize: p.extractedJpegSize,
     isSample: p.isSample,

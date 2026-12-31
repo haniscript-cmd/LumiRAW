@@ -62,16 +62,21 @@ import {
 import {
   buildSlideCompositeThumbKey,
   canvasToJpegBlob,
+  computeContactSheetPreviewRenderSize,
   computeJustifiedSheetCellRects,
+  computePhotoAspectList,
   computeSheetCellRects,
+  computeTightJustifiedAspectFromAspects,
   ensurePhotosBaseDimensionsLoaded,
   getCachedFullResTile,
+  getCachedPreviewHiResTile,
   getCachedSlideCompositeThumb,
   getContactSheetCellCropKey,
   loadSheetCellFullResTile,
   preloadContactSheetPageTiles,
   renderContactSheetToCanvas,
   renderSlideCompositeThumb,
+  SheetCellRect,
 } from '../utils/contactSheetRenderer';
 import {
   pickDirectorySafe,
@@ -391,6 +396,48 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   const [customGridRows, setCustomGridRows] = useState<number>(4);
 
   const [globalFitMode, setGlobalFitMode] = useState<FitMode>('cover');
+  const [tileAspectVersion, setTileAspectVersion] = useState<number>(0);
+  const [renderedOverlayState, setRenderedOverlayState] = useState<{
+    slideKey: string;
+    canvasW: number;
+    canvasH: number;
+    rects: SheetCellRect[];
+  } | null>(null);
+  const renderedOverlayStateRef = useRef<{
+    slideKey: string;
+    canvasW: number;
+    canvasH: number;
+    rects: SheetCellRect[];
+  } | null>(null);
+  renderedOverlayStateRef.current = renderedOverlayState;
+  const pendingCropRafRef = useRef<number | null>(null);
+  const pendingCropUpdateRef = useRef<{
+    cropKey: string;
+    crop: ContactSheetCellCrop;
+  } | null>(null);
+  const scheduleCellCropUpdate = useCallback(
+    (cropKey: string, crop: ContactSheetCellCrop) => {
+      pendingCropUpdateRef.current = { cropKey, crop };
+      if (pendingCropRafRef.current !== null) return;
+      pendingCropRafRef.current = window.requestAnimationFrame(() => {
+        pendingCropRafRef.current = null;
+        const pending = pendingCropUpdateRef.current;
+        pendingCropUpdateRef.current = null;
+        if (pending) {
+          onUpdateCellCrop(pending.cropKey, pending.crop);
+        }
+      });
+    },
+    [onUpdateCellCrop]
+  );
+  useEffect(() => {
+    return () => {
+      if (pendingCropRafRef.current !== null) {
+        window.cancelAnimationFrame(pendingCropRafRef.current);
+        pendingCropRafRef.current = null;
+      }
+    };
+  }, []);
 
   // Independent global-apply toggles for Aspect Ratio & Grid Matrix (default OFF per Phase 5)
   const [applyAspectGlobally, setApplyAspectGlobally] = useState<boolean>(false);
@@ -1148,7 +1195,13 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
   }, []);
 
   const currentPage = pages[activePageIndex] || pages[0] || null;
-  const activeAspectPreset = currentPage?.aspectPreset || globalAspectPreset;
+  const activeAspectPreset = useMemo(() => {
+    if (currentPage?.layoutMode === 'justified' && currentPage.photos.length > 0) {
+      const aspects = computePhotoAspectList(currentPage.photos);
+      return computeTightJustifiedAspectFromAspects(aspects);
+    }
+    return currentPage?.aspectPreset || globalAspectPreset;
+  }, [currentPage, globalAspectPreset, tileAspectVersion]);
   const activeGridPreset = currentPage?.gridPreset || globalGridPreset;
   const activeFitMode = currentPage?.fitMode || globalFitMode;
 
@@ -1276,7 +1329,6 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     activeAspectPreset.width,
     activeAspectPreset.height,
     activePageIndex,
-    selectedCellIndices.size,
   ]);
 
   const resolveCellIndexFromCoords = useCallback(
@@ -1300,19 +1352,62 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         clientY >= rect.top &&
         clientY <= rect.bottom;
 
-      const relX = Math.max(0, Math.min(rect.width - 1, clientX - rect.left));
-      const relY = Math.max(0, Math.min(rect.height - 1, clientY - rect.top));
+      const relX = Math.max(0, Math.min(rect.width - 0.01, clientX - rect.left));
+      const relY = Math.max(0, Math.min(rect.height - 0.01, clientY - rect.top));
 
-      const cellRects =
-        currentPage?.layoutMode === 'justified'
-          ? computeJustifiedSheetCellRects(rect.width, rect.height, currentPage.photos, 0)
-          : computeSheetCellRects(
-              rect.width,
-              rect.height,
-              activeGridPreset,
-              Boolean(currentPage?.autoPackRows)
-            );
+      const latestOverlay = renderedOverlayStateRef.current;
+      let cellRects: SheetCellRect[];
+      if (
+        currentPage &&
+        latestOverlay &&
+        latestOverlay.slideKey === currentPage.slideKey &&
+        latestOverlay.canvasW > 0 &&
+        latestOverlay.canvasH > 0
+      ) {
+        const sx = rect.width / latestOverlay.canvasW;
+        const sy = rect.height / latestOverlay.canvasH;
+        cellRects = latestOverlay.rects.map((cr) => ({
+          ...cr,
+          cx: cr.cx * sx,
+          cy: cr.cy * sy,
+          cellW: cr.cellW * sx,
+          cellH: cr.cellH * sy,
+        }));
+      } else {
+        cellRects =
+          currentPage?.layoutMode === 'justified'
+            ? computeJustifiedSheetCellRects(
+                rect.width,
+                rect.height,
+                currentPage.photos,
+                0,
+                computePhotoAspectList(currentPage.photos)
+              )
+            : computeSheetCellRects(
+                rect.width,
+                rect.height,
+                activeGridPreset,
+                Boolean(currentPage?.autoPackRows)
+              );
+      }
 
+      for (const cr of cellRects) {
+        if (
+          relX >= cr.cx &&
+          relX < cr.cx + cr.cellW &&
+          relY >= cr.cy &&
+          relY < cr.cy + cr.cellH
+        ) {
+          return {
+            cellIdx: cr.idx,
+            cellWidthPx: cr.cellW,
+            cellHeightPx: cr.cellH,
+            insideCanvas,
+          };
+        }
+      }
+
+      // Edge-inclusive fallback in case relX/relY lands exactly on outer right/bottom boundary
       for (const cr of cellRects) {
         if (
           relX >= cr.cx &&
@@ -1341,7 +1436,14 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         insideCanvas,
       };
     },
-    [activeGridPreset, currentPage?.autoPackRows, currentPage?.layoutMode, currentPage?.photos]
+    [
+      activeGridPreset,
+      currentPage?.autoPackRows,
+      currentPage?.layoutMode,
+      currentPage?.photos,
+      currentPage?.slideKey,
+      renderedOverlayState,
+    ]
   );
 
   // Global mousemove / mouseup during Shift+Drag cell swap
@@ -1557,53 +1659,127 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     handleRotateCellPhotoWithUndo,
   ]);
 
-  // Render live interactive WYSIWYG canvas preview (capped at ~1120px long edge so 8K stays buttery fast)
+  // Render live interactive WYSIWYG canvas preview reflecting TRUE resolution quality across 480p..8K.
+  // Selection / multi-select / drop highlights live strictly in the CSS overlay (var(--st-accent))
+  // so clicking cells, Ctrl-selecting, and Shift-dragging trigger ZERO canvas redraws.
   useEffect(() => {
     if (!open || !currentPage || !previewCanvasRef.current) return;
     const seq = ++renderSeqRef.current;
+    const slideKey = currentPage.slideKey;
     const previewAspect: AspectRatioPreset = {
       ...activeAspectPreset,
       width: activeScaledDims.width,
       height: activeScaledDims.height,
     };
-    const previewScale = Math.min(
-      0.5,
-      1120 / Math.max(activeScaledDims.width, activeScaledDims.height, 1)
+    const previewDims = computeContactSheetPreviewRenderSize(
+      activeScaledDims.width,
+      activeScaledDims.height,
+      exportResolutionIdx
     );
-    renderContactSheetToCanvas(
-      previewCanvasRef.current,
-      currentPage,
-      previewAspect,
-      activeGridPreset,
-      activeFitMode,
-      previewScale,
-      stampExactExtension,
-      cellCrops,
-      selectedCellIndex,
-      shiftDragState?.dropTargetCellIdx ?? null,
-      showFilenameOnSheet,
-      selectedCellIndices,
-      filenameStyle,
-      () => seq !== renderSeqRef.current,
-      watermark
-    );
+    const isInteractive = isDraggingCell || isPanningSheet;
+
+    const runRender = () => {
+      if (!previewCanvasRef.current || seq !== renderSeqRef.current) return;
+      void renderContactSheetToCanvas(
+        previewCanvasRef.current,
+        currentPage,
+        previewAspect,
+        activeGridPreset,
+        activeFitMode,
+        previewDims.scale,
+        stampExactExtension,
+        cellCrops,
+        null,
+        null,
+        showFilenameOnSheet,
+        undefined,
+        filenameStyle,
+        () => seq !== renderSeqRef.current,
+        watermark,
+        (rects, canvasW, canvasH) => {
+          if (seq !== renderSeqRef.current) return;
+          const nextState = { slideKey, canvasW, canvasH, rects };
+          renderedOverlayStateRef.current = nextState;
+          setRenderedOverlayState((prev) => {
+            if (
+              prev &&
+              prev.slideKey === slideKey &&
+              prev.canvasW === canvasW &&
+              prev.canvasH === canvasH &&
+              prev.rects.length === rects.length &&
+              prev.rects.every(
+                (r, i) =>
+                  r.idx === rects[i].idx &&
+                  r.cx === rects[i].cx &&
+                  r.cy === rects[i].cy &&
+                  r.cellW === rects[i].cellW &&
+                  r.cellH === rects[i].cellH
+              )
+            ) {
+              return prev;
+            }
+            return nextState;
+          });
+        },
+        true,
+        isInteractive
+      );
+    };
+
+    if (!isInteractive && exportResolutionIdx >= 4) {
+      const timer = window.setTimeout(runRender, 40);
+      return () => window.clearTimeout(timer);
+    }
+    runRender();
   }, [
     open,
     currentPage,
     activeAspectPreset,
     activeScaledDims.width,
     activeScaledDims.height,
+    exportResolutionIdx,
     activeGridPreset,
     activeFitMode,
     showFilenameOnSheet,
     filenameStyle,
     stampExactExtension,
     cellCrops,
-    selectedCellIndex,
-    selectedCellIndices,
-    shiftDragState?.dropTargetCellIdx,
+    isDraggingCell,
+    isPanningSheet,
     watermark,
+    tileAspectVersion,
   ]);
+
+  // Background crisp upgrade for the active slide (1400px crisp tiles by default;
+  // 3200px full-res tiles automatically when preview resolution is 2K / 4K / 6K / 8K or zoomed)
+  useEffect(() => {
+    if (!open || !currentPage || !previewCanvasRef.current) return;
+    const needsFullResForResolution = exportResolutionIdx >= 3;
+    const needsUpgrade = currentPage.photos.some((p) => {
+      if (needsFullResForResolution) return !getCachedFullResTile(p);
+      return !getCachedFullResTile(p) && !getCachedPreviewHiResTile(p);
+    });
+    if (!needsUpgrade) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const task = needsFullResForResolution
+        ? Promise.all(currentPage.photos.map((p) => loadSheetCellFullResTile(p))).then(
+            (res) => res.some(Boolean)
+          )
+        : preloadContactSheetPageTiles(currentPage, false, true).then(() => true);
+
+      void task.then((updated) => {
+        if (cancelled || !updated) return;
+        setTileAspectVersion((v) => v + 1);
+      });
+    }, 55);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, currentPage, exportResolutionIdx]);
 
   // Upgrade zoomed Contact Sheet cells (zoom > 1.05) to full-resolution cached tiles after wheel/drag settles
   useEffect(() => {
@@ -1622,57 +1798,15 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
         if (cancelled || !previewCanvasRef.current) return;
         const loadedAny = results.some(Boolean);
         if (!loadedAny) return;
-        const seq = ++renderSeqRef.current;
-        const previewAspect: AspectRatioPreset = {
-          ...activeAspectPreset,
-          width: activeScaledDims.width,
-          height: activeScaledDims.height,
-        };
-        const previewScale = Math.min(
-          0.5,
-          1120 / Math.max(activeScaledDims.width, activeScaledDims.height, 1)
-        );
-        void renderContactSheetToCanvas(
-          previewCanvasRef.current,
-          currentPage,
-          previewAspect,
-          activeGridPreset,
-          activeFitMode,
-          previewScale,
-          stampExactExtension,
-          cellCrops,
-          selectedCellIndex,
-          shiftDragState?.dropTargetCellIdx ?? null,
-          showFilenameOnSheet,
-          selectedCellIndices,
-          filenameStyle,
-          () => seq !== renderSeqRef.current,
-          watermark
-        );
+        setTileAspectVersion((v) => v + 1);
       });
-    }, 110);
+    }, 95);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [
-    open,
-    currentPage,
-    cellCrops,
-    activeAspectPreset,
-    activeScaledDims.width,
-    activeScaledDims.height,
-    activeGridPreset,
-    activeFitMode,
-    stampExactExtension,
-    selectedCellIndex,
-    selectedCellIndices,
-    shiftDragState?.dropTargetCellIdx,
-    showFilenameOnSheet,
-    filenameStyle,
-    watermark,
-  ]);
+  }, [open, currentPage, cellCrops]);
 
   // Debounced next-slide prefetch strictly decoupled from clicks, crops, and selection updates
   useEffect(() => {
@@ -1928,7 +2062,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
       const nextZoom = Math.max(0.6, Math.min(5, Number((existing.zoom * factor).toFixed(3))));
 
-      onUpdateCellCrop(cropKey, {
+      scheduleCellCropUpdate(cropKey, {
         zoom: nextZoom,
         panX: nextZoom <= 1 ? 0 : existing.panX,
         panY: nextZoom <= 1 ? 0 : existing.panY,
@@ -2054,7 +2188,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     const nextPanX = Math.max(-1.2, Math.min(1.2, Number((st.initialPanX + dx).toFixed(4))));
     const nextPanY = Math.max(-1.2, Math.min(1.2, Number((st.initialPanY + dy).toFixed(4))));
 
-    onUpdateCellCrop(st.cropKey, {
+    scheduleCellCropUpdate(st.cropKey, {
       zoom: st.initialZoom,
       panX: nextPanX,
       panY: nextPanY,
@@ -4062,7 +4196,9 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                       transformOrigin: 'center center',
                     }}
                     className={`relative flex items-center justify-center max-w-full max-h-full shrink-0 ${
-                      isPanningSheet ? '' : 'transition-all duration-200 ease-out'
+                      !isPanningSheet && !isDraggingCell && sheetZoom <= 1 && slideTransitionDir
+                        ? 'transition-[transform,opacity] duration-150 ease-out'
+                        : ''
                     } ${
                       slideTransitionDir === 'next'
                         ? 'translate-x-1.5 opacity-90'
@@ -4080,7 +4216,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                       onMouseLeave={handleCanvasMouseUp}
                       onDoubleClick={handleCanvasDoubleClick}
                       onContextMenu={handleCanvasContextMenu}
-                      className={`w-full h-full rounded border border-neutral-800 shadow-2xl bg-[#000000] block ${
+                      className={`w-full h-full rounded ring-1 ring-neutral-800 shadow-2xl bg-[#000000] block ${
                         shiftDragState
                           ? 'cursor-move'
                           : isPanningSheet || isDraggingCell
@@ -4094,11 +4230,27 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                     {/* Per-Cell Selection Ring & Corner × Remove Buttons Overlay */}
                     <div className="absolute inset-0 pointer-events-none overflow-hidden rounded">
                       {(() => {
-                        const ovW = Math.max(1, activeScaledDims.width);
-                        const ovH = Math.max(1, activeScaledDims.height);
-                        const rects =
-                          currentPage.layoutMode === 'justified'
-                            ? computeJustifiedSheetCellRects(ovW, ovH, currentPage.photos, 0)
+                        const useRendered =
+                          renderedOverlayState &&
+                          renderedOverlayState.slideKey === currentPage.slideKey &&
+                          renderedOverlayState.canvasW > 0 &&
+                          renderedOverlayState.canvasH > 0;
+                        const ovW = useRendered
+                          ? renderedOverlayState.canvasW
+                          : Math.max(1, activeScaledDims.width);
+                        const ovH = useRendered
+                          ? renderedOverlayState.canvasH
+                          : Math.max(1, activeScaledDims.height);
+                        const rects = useRendered
+                          ? renderedOverlayState.rects
+                          : currentPage.layoutMode === 'justified'
+                            ? computeJustifiedSheetCellRects(
+                                ovW,
+                                ovH,
+                                currentPage.photos,
+                                0,
+                                computePhotoAspectList(currentPage.photos)
+                              )
                             : computeSheetCellRects(
                                 ovW,
                                 ovH,
@@ -4115,12 +4267,14 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                           const isDropTarget =
                             shiftDragState && shiftDragState.dropTargetCellIdx === rect.idx;
                           const isCtrlSelected = selectedCellIndices.has(rect.idx);
+                          const isActiveSingle =
+                            selectedCellIndex !== null && selectedCellIndex === rect.idx;
 
                           return (
                             <div
                               key={`${currentPage.slideKey}_cell_${rect.idx}_${cellPhoto.id}`}
                               data-testid={`sheet-cell-overlay-${rect.idx}`}
-                              data-selected={isCtrlSelected ? 'true' : 'false'}
+                              data-selected={isCtrlSelected || isActiveSingle ? 'true' : 'false'}
                               style={{
                                 left: `${(rect.cx / ovW) * 100}%`,
                                 top: `${(rect.cy / ovH) * 100}%`,
@@ -4129,18 +4283,20 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
                               }}
                             className={`absolute group ${
                               isBeingDragged
-                                ? 'bg-amber-500/20 ring-2 ring-amber-400'
+                                ? 'bg-[var(--st-accent)]/20 ring-2 ring-inset ring-[var(--st-accent)]'
                                 : isDropTarget
-                                ? 'bg-emerald-500/20 ring-2 ring-emerald-400'
+                                ? 'bg-emerald-500/20 ring-2 ring-inset ring-emerald-400'
                                 : isCtrlSelected
-                                ? 'bg-amber-500/15 ring-2 ring-inset ring-amber-400'
+                                ? 'bg-[var(--st-accent)]/15 ring-2 ring-inset ring-[var(--st-accent)]'
+                                : isActiveSingle
+                                ? 'ring-2 ring-inset ring-[var(--st-accent)]'
                                 : ''
                             }`}
                           >
                             {isCtrlSelected && (
                               <span
                                 data-testid={`sheet-cell-selected-badge-${rect.idx}`}
-                                className="absolute top-1.5 left-1.5 w-4 h-4 rounded-sm bg-amber-500 text-neutral-950 flex items-center justify-center shadow z-10"
+                                className="absolute top-1.5 left-1.5 w-4 h-4 rounded-sm bg-[var(--st-accent)] text-[var(--st-accent-contrast)] flex items-center justify-center shadow z-10"
                               >
                                 <Check className="w-3 h-3 stroke-[3]" />
                               </span>

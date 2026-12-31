@@ -68,16 +68,28 @@ export function readJpegExifOrientationTag(bytes: Uint8Array): number {
     ) {
       const tiffStart = pos + 9;
       const tiffLen = pos + 1 + segLen - tiffStart;
-      if (tiffLen < 8) return 1;
+      if (tiffLen < 8) {
+        pos += 1 + segLen;
+        continue;
+      }
       const b0 = bytes[tiffStart];
       const b1 = bytes[tiffStart + 1];
       const le = b0 === 0x49 && b1 === 0x49;
       const be = b0 === 0x4d && b1 === 0x4d;
-      if (!le && !be) return 1;
+      if (!le && !be) {
+        pos += 1 + segLen;
+        continue;
+      }
       const ifdOffset = view.getUint32(tiffStart + 4, le);
-      if (ifdOffset < 8 || ifdOffset + 2 > tiffLen) return 1;
+      if (ifdOffset < 8 || ifdOffset + 2 > tiffLen) {
+        pos += 1 + segLen;
+        continue;
+      }
       const count = view.getUint16(tiffStart + ifdOffset, le);
-      if (count > 256) return 1;
+      if (count > 256) {
+        pos += 1 + segLen;
+        continue;
+      }
       for (let i = 0; i < count; i++) {
         const entry = tiffStart + ifdOffset + 2 + i * 12;
         if (entry + 12 > tiffStart + tiffLen) break;

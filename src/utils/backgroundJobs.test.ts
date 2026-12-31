@@ -186,4 +186,44 @@ describe('Phase 6 theme accent & RAW worker pool sizing', () => {
     assert.equal(computeOptimalRawWorkerCount(5), 4);
     assert.equal(computeOptimalRawWorkerCount(16), 4);
   });
+
+  it('stores projectName and exportedFilePath on jobs and hover notifications', () => {
+    const job = createBackgroundJob({
+      kind: 'contact-sheet',
+      title: 'Contact Sheet Export',
+      projectName: 'Winter Shoot',
+      total: 1,
+      outputDir: 'C:\\Exports\\Winter',
+      exportedFilePath: 'C:\\Exports\\Winter\\Sheet_01.jpg',
+    });
+
+    assert.equal(job.projectName, 'Winter Shoot');
+    assert.equal(job.exportedFilePath, 'C:\\Exports\\Winter\\Sheet_01.jpg');
+
+    completeBackgroundJob(job.id, {
+      status: 'completed',
+      projectName: 'Winter Shoot',
+      exportedFilePath: 'C:\\Exports\\Winter\\Sheet_01.jpg',
+      outputDir: 'C:\\Exports\\Winter',
+    });
+    const completed = getBackgroundJobsSnapshot().latestByKind['contact-sheet'];
+    assert.equal(completed?.projectName, 'Winter Shoot');
+    assert.equal(completed?.exportedFilePath, 'C:\\Exports\\Winter\\Sheet_01.jpg');
+
+    const notif = pushHoverNotification({
+      id: 'n_proj_file',
+      title: 'Contact Sheet saved',
+      projectName: 'Winter Shoot',
+      outputDir: 'C:\\Exports\\Winter',
+      exportedFilePath: 'C:\\Exports\\Winter\\Sheet_01.jpg',
+      durationMs: 10000,
+    });
+    assert.equal(notif.projectName, 'Winter Shoot');
+    assert.equal(notif.exportedFilePath, 'C:\\Exports\\Winter\\Sheet_01.jpg');
+    assert.equal(getBackgroundJobsSnapshot().notifications[0].projectName, 'Winter Shoot');
+    assert.equal(
+      getBackgroundJobsSnapshot().notifications[0].exportedFilePath,
+      'C:\\Exports\\Winter\\Sheet_01.jpg'
+    );
+  });
 });

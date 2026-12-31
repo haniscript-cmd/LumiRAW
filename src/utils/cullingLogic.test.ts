@@ -1428,3 +1428,109 @@ test('buildSlideCompositeThumbKey updates when layoutMode or aspectPreset change
     'lumi-media://local/fullres?path=C%3A%2FDSC_0001.NEF'
   );
 });
+
+test('computeUniformFilenameFontSize and computeTightJustifiedAspectFromAspects stay consistent for mixed ratios', async () => {
+  const {
+    computeUniformFilenameFontSize,
+    computeTightJustifiedAspectFromAspects,
+  } = await import('./contactSheetRenderer');
+
+  const mixedRects = [
+    { cx: 0, cy: 0, cellW: 400, cellH: 600 },
+    { cx: 400, cy: 0, cellW: 900, cellH: 600 },
+    { cx: 0, cy: 600, cellW: 900, cellH: 500 },
+    { cx: 900, cy: 600, cellW: 400, cellH: 500 },
+  ];
+
+  const uniformSize = computeUniformFilenameFontSize(mixedRects, 600, 600, true);
+  assert.ok(uniformSize >= 12 && uniformSize <= 80);
+
+  // Changing the widest cell still keeps one uniform size bounded by minH & medianW
+  const uniformSizeSingle = computeUniformFilenameFontSize(mixedRects, 1200, 1200, true);
+  assert.equal(uniformSize, uniformSizeSingle);
+
+  const nonJustifiedSize = computeUniformFilenameFontSize(mixedRects, 600, 600, false);
+  assert.ok(nonJustifiedSize > 0);
+
+  // Tight justified aspect for mixed portrait + landscape returns valid even pixel dims
+  const preset = computeTightJustifiedAspectFromAspects([2 / 3, 3 / 2, 3 / 2, 2 / 3]);
+  assert.equal(preset.id, 'custom');
+  assert.equal(preset.width % 2, 0);
+  assert.equal(preset.height % 2, 0);
+  const ratio = preset.width / preset.height;
+  assert.ok(ratio >= 0.5 && ratio <= 2.2, `Unexpected ratio ${ratio}`);
+});
+
+test('computeContactSheetPreviewRenderSize scales monotonically from 480p to 8K and caps at 4096', async () => {
+  const { computeContactSheetPreviewRenderSize } = await import('./contactSheetRenderer');
+  const presets = [
+    { name: '4:5', w: 2400, h: 3000 },
+    { name: '16:9', w: 3840, h: 2160 },
+    { name: '1:1', w: 2700, h: 2700 },
+  ];
+
+  for (const preset of presets) {
+    let prevLongEdge = 0;
+    for (let idx = 0; idx < EXPORT_RESOLUTION_STEPS.length; idx++) {
+      const scaled = scalePresetToResolution(preset.w, preset.h, idx);
+      const preview = computeContactSheetPreviewRenderSize(scaled.width, scaled.height, idx);
+      const longEdge = Math.max(preview.width, preview.height);
+
+      assert.equal(preview.width % 2, 0, `${preset.name} idx=${idx} width must be even`);
+      assert.equal(preview.height % 2, 0, `${preset.name} idx=${idx} height must be even`);
+      assert.ok(
+        longEdge <= 4096,
+        `${preset.name} idx=${idx} longEdge ${longEdge} exceeded 4096 cap`
+      );
+      assert.ok(
+        longEdge > prevLongEdge,
+        `${preset.name} idx=${idx} expected monotonic growth (${longEdge} > ${prevLongEdge})`
+      );
+      prevLongEdge = longEdge;
+    }
+  }
+});
+
+test('readJpegExifOrientationTag skips a malformed first APP1 segment and reads a valid subsequent APP1 Exif tag', async () => {
+  const { readJpegExifOrientationTag } = await import('./imageBaking');
+
+  // Build JPEG:
+  // SOI (FF D8)
+  // First APP1 (FF E1) claiming Exif\0\0 but with corrupt endianness ('XX')
+  // Second APP1 (FF E1) with valid little-endian Exif Orientation = 6 (90 deg CW portrait)
+  // SOS (FF DA) + EOI (FF D9)
+  const badApp1Payload = new Uint8Array([
+    0x45, 0x78, 0x69, 0x66, 0x00, 0x00, // Exif\0\0
+    0x58, 0x58, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, // invalid endianness 'XX'
+  ]);
+  const badLen = badApp1Payload.length + 2;
+
+  const goodApp1Payload = new Uint8Array(6 + 22);
+  goodApp1Payload.set([0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 0); // Exif\0\0
+  const dv = new DataView(goodApp1Payload.buffer, 6);
+  goodApp1Payload[6] = 0x49; // 'I'
+  goodApp1Payload[7] = 0x49; // 'I'
+  dv.setUint16(2, 42, true); // TIFF magic
+  dv.setUint32(4, 8, true); // IFD0 offset = 8
+  dv.setUint16(8, 1, true); // 1 entry
+  dv.setUint16(10, 0x0112, true); // Orientation tag
+  dv.setUint16(12, 3, true); // SHORT
+  dv.setUint32(14, 1, true); // count = 1
+  dv.setUint16(18, 6, true); // orientation = 6
+  const goodLen = goodApp1Payload.length + 2;
+
+  const jpeg = new Uint8Array(2 + 4 + badApp1Payload.length + 4 + goodApp1Payload.length + 4);
+  let p = 0;
+  jpeg[p++] = 0xff; jpeg[p++] = 0xd8; // SOI
+  jpeg[p++] = 0xff; jpeg[p++] = 0xe1;
+  jpeg[p++] = (badLen >> 8) & 0xff; jpeg[p++] = badLen & 0xff;
+  jpeg.set(badApp1Payload, p); p += badApp1Payload.length;
+  jpeg[p++] = 0xff; jpeg[p++] = 0xe1;
+  jpeg[p++] = (goodLen >> 8) & 0xff; jpeg[p++] = goodLen & 0xff;
+  jpeg.set(goodApp1Payload, p); p += goodApp1Payload.length;
+  jpeg[p++] = 0xff; jpeg[p++] = 0xda;
+  jpeg[p++] = 0xff; jpeg[p++] = 0xd9;
+
+  assert.equal(readJpegExifOrientationTag(jpeg), 6);
+});
+

@@ -207,6 +207,8 @@ function parseJpegApp1Exif(jpegBuf) {
   }
   let pos = 2;
   const len = jpegBuf.length;
+  let bestOrientation = 1;
+  let mergedExif = {};
   while (pos + 4 < len) {
     if (jpegBuf[pos] !== 0xff) break;
     while (pos < len && jpegBuf[pos] === 0xff) pos += 1;
@@ -222,11 +224,18 @@ function parseJpegApp1Exif(jpegBuf) {
       segLen >= 14 &&
       jpegBuf.toString('ascii', pos + 2, pos + 8) === 'Exif\0\0'
     ) {
-      return parseTiffBufferExifOnly(jpegBuf.subarray(pos + 8, pos + segLen));
+      const parsed = parseTiffBufferExifOnly(jpegBuf.subarray(pos + 8, pos + segLen));
+      if (parsed.orientation >= 2 && parsed.orientation <= 8 && bestOrientation === 1) {
+        bestOrientation = parsed.orientation;
+      }
+      mergedExif = Object.assign({}, parsed.exif, mergedExif);
+      if (bestOrientation >= 2) {
+        return { orientation: bestOrientation, exif: mergedExif };
+      }
     }
     pos += segLen;
   }
-  return { orientation: 1, exif: {} };
+  return { orientation: bestOrientation, exif: mergedExif };
 }
 
 /**
@@ -280,6 +289,9 @@ function patchJpegExifOrientation(jpegBuf, targetOrientation) {
 
   let pos = 2;
   const len = jpegBuf.length;
+  let outBuf = null;
+  let foundAnyTag = false;
+  let patchedAny = false;
   while (pos + 4 < len) {
     if (jpegBuf[pos] !== 0xff) break;
     while (pos < len && jpegBuf[pos] === 0xff) pos += 1;
@@ -311,27 +323,32 @@ function patchJpegExifOrientation(jpegBuf, targetOrientation) {
                 const eOff = tiffStart + firstIfd + 2 + i * 12;
                 const tag = readU16(jpegBuf, eOff, le);
                 if (tag === 0x0112) {
+                  foundAnyTag = true;
                   const currentVal = readU16(jpegBuf, eOff + 8, le);
-                  if (currentVal === orient) {
-                    return { buffer: jpegBuf, patched: false, mode: 'already-matching' };
+                  if (currentVal !== orient) {
+                    if (!outBuf) outBuf = Buffer.from(jpegBuf);
+                    if (le) {
+                      outBuf.writeUInt16LE(orient, eOff + 8);
+                    } else {
+                      outBuf.writeUInt16BE(orient, eOff + 8);
+                    }
+                    patchedAny = true;
                   }
-                  const out = Buffer.from(jpegBuf);
-                  if (le) {
-                    out.writeUInt16LE(orient, eOff + 8);
-                  } else {
-                    out.writeUInt16BE(orient, eOff + 8);
-                  }
-                  return { buffer: out, patched: true, mode: 'in-place' };
                 }
               }
             }
           }
         }
       }
-      // Existing APP1 Exif exists without tag 0x0112 — splice minimal APP1 before it
-      break;
     }
     pos += segLen;
+  }
+
+  if (foundAnyTag) {
+    if (patchedAny && outBuf) {
+      return { buffer: outBuf, patched: true, mode: 'in-place' };
+    }
+    return { buffer: jpegBuf, patched: false, mode: 'already-matching' };
   }
 
   const app1 = buildMinimalApp1ExifSegment(orient);
