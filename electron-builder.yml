@@ -3,6 +3,10 @@ productName: LumiRaw
 copyright: Copyright © 2026 LumiRaw
 directories:
   output: release
+compression: maximum
+electronLanguages:
+  - en-US
+afterPack: electron/afterPack.cjs
 npmRebuild: false
 publish:
   - provider: github
@@ -13,8 +17,31 @@ files:
   - dist/**/*
   - electron/**/*
   - package.json
+  - '!dist/LumiRaw_Studio_Portable.html'
+  - '!dist/assets/aistudio/**/*'
+  - '!public/assets/aistudio/**/*'
+  - '!public/LumiRaw_Studio_Portable.html'
+  - '!electron/afterPack.cjs'
+  - '!electron/installer.nsh'
+  - '!**/*.map'
+  - '!**/*.test.*'
+  - '!**/*.spec.*'
+  - '!**/__tests__/**/*'
+  - '!**/README*'
+  - '!**/*.md'
+  - '!**/*.d.ts'
+  - '!**/*.d.mts'
+  - '!**/*.d.cts'
+  - '!**/tsconfig*.json'
   - '!node_modules/electron/**/*'
   - '!node_modules/electron-builder/**/*'
+  - '!node_modules/@img/sharp-darwin*/**/*'
+  - '!node_modules/@img/sharp-linux*/**/*'
+  - '!node_modules/@img/sharp-libvips-darwin*/**/*'
+  - '!node_modules/@img/sharp-libvips-linux*/**/*'
+  - '!node_modules/@img/sharp-win32-ia32/**/*'
+  - '!node_modules/@img/sharp-win32-arm64/**/*'
+  - '!node_modules/@img/sharp-wasm32/**/*'
 win:
   icon: public/LumiRaw.ico
   target:
