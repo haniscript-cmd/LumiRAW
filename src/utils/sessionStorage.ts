@@ -396,12 +396,21 @@ function hydratePhotosFromStorage(
         : blobRec?.thumbBlob instanceof Blob
         ? blobRec.thumbBlob
         : undefined;
-    const fullBlob: Blob | undefined =
+    const rawFullBlob: Blob | undefined =
       p.fullBlob instanceof Blob
         ? p.fullBlob
         : blobRec?.fullBlob instanceof Blob
         ? blobRec.fullBlob
-        : thumbBlob;
+        : undefined;
+    // Drop legacy IndexedDB entries where thumbBlob was duplicated into fullBlob
+    const hasDiskSource = Boolean(p.filePath || p.nefPath || p.jpgPath || p.editedPath);
+    const isDuplicateThumbBlob = Boolean(
+      rawFullBlob &&
+        thumbBlob &&
+        (rawFullBlob === thumbBlob ||
+          (hasDiskSource && rawFullBlob.size === thumbBlob.size))
+    );
+    const fullBlob: Blob | undefined = isDuplicateThumbBlob ? undefined : rawFullBlob;
     const nefHandle = p.nefHandle || blobRec?.nefHandle;
     const jpgHandle = p.jpgHandle || blobRec?.jpgHandle;
 
@@ -572,12 +581,14 @@ export async function saveFullStudioSessionToIndexedDB(
       if (newBlobPhotos.length > 0 && db.objectStoreNames.contains(IDB_BLOBS_STORE)) {
         const blobStore = tx.objectStore(IDB_BLOBS_STORE);
         for (const p of newBlobPhotos) {
+          const realFullBlob =
+            p.fullBlob && p.fullBlob !== p.thumbBlob ? p.fullBlob : undefined;
           const blobRecord: StoredPhotoBlobRecord = {
             id: p.id,
             basename: p.basename,
             displayFilename: p.displayFilename,
             thumbBlob: p.thumbBlob,
-            fullBlob: p.fullBlob || p.thumbBlob,
+            fullBlob: realFullBlob,
             nefHandle: p.nefHandle,
             jpgHandle: p.jpgHandle,
           };
@@ -591,7 +602,7 @@ export async function saveFullStudioSessionToIndexedDB(
                 basename: p.basename,
                 displayFilename: p.displayFilename,
                 thumbBlob: p.thumbBlob,
-                fullBlob: p.fullBlob || p.thumbBlob,
+                fullBlob: realFullBlob,
               },
               p.id
             );

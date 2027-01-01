@@ -18,7 +18,7 @@ import {
   orientationTagToDegrees,
   readJpegExifOrientationTag,
 } from './imageBaking';
-import { logWarn } from './debugLogger';
+import { logInfo, logWarn } from './debugLogger';
 import {
   buildLumiFullResUrl,
   getLumiNative,
@@ -725,17 +725,54 @@ async function fetchBlobFromUrl(url: string): Promise<Blob | null> {
   return res ? res.blob : null;
 }
 
+const THUMB_FALLBACK_MAX_DIM = 520;
+
+export function isLegacyDuplicateFullBlob(photo: PhotoAsset): boolean {
+  if (!photo.fullBlob) return false;
+  if (!photo.thumbBlob) return false;
+  if (photo.fullBlob === photo.thumbBlob) return true;
+  const hasDisk = Boolean(
+    resolvePhotoDiskPath(photo, 'jpg') ||
+      resolvePhotoDiskPath(photo, 'raw') ||
+      resolvePhotoDiskPath(photo, 'any')
+  );
+  return hasDisk && photo.fullBlob.size > 0 && photo.fullBlob.size === photo.thumbBlob.size;
+}
+
+export function shouldRejectSmallFullResCandidate(
+  orientedW: number,
+  orientedH: number,
+  photo: PhotoAsset
+): boolean {
+  if (photo.isSample) return false;
+  const hasDisk = Boolean(
+    resolvePhotoDiskPath(photo, 'jpg') ||
+      resolvePhotoDiskPath(photo, 'raw') ||
+      resolvePhotoDiskPath(photo, 'any')
+  );
+  if (!hasDisk) return false;
+  return Math.max(orientedW, orientedH) <= THUMB_FALLBACK_MAX_DIM;
+}
+
 export function resolveExportFullResUrl(photo: PhotoAsset): string {
+  const diskPath = resolvePhotoDiskPath(photo, 'jpg') || resolvePhotoDiskPath(photo, 'any');
   const existing = (photo.fullResUrl || '').trim();
   const isThumbOnly =
     existing.length > 0 &&
     (existing === photo.thumbnailUrl || existing.includes('lumi-media://local/thumb'));
+  const isBlobUrl = existing.startsWith('blob:');
+
+  // In Electron, always prefer true disk-backed full-res URLs over blob: URLs for RAW/restored photos
+  // because restored or fallback blob: URLs may only contain a 420px baked thumbnail.
+  if (diskPath) {
+    const nativeFullUrl = buildLumiFullResUrl(diskPath);
+    if (nativeFullUrl && (isThumbOnly || isBlobUrl || !existing)) {
+      return nativeFullUrl;
+    }
+  }
   if (existing && !isThumbOnly) {
     return existing;
   }
-  // In Electron, build a true full-res URL from disk paths so restored RAW/JPG sessions
-  // never upscale tiny embedded thumbnails into 4K/8K contact sheet exports.
-  const diskPath = resolvePhotoDiskPath(photo, 'jpg') || resolvePhotoDiskPath(photo, 'any');
   if (diskPath) {
     const nativeFullUrl = buildLumiFullResUrl(diskPath);
     if (nativeFullUrl) return nativeFullUrl;
@@ -743,19 +780,43 @@ export function resolveExportFullResUrl(photo: PhotoAsset): string {
   return existing || '';
 }
 
+interface DecodedTileResult {
+  canvas: DrawableSource;
+  usedThumbFallback: boolean;
+  source: string;
+}
+
 async function decodePhotoAtTargetResolution(
   photo: PhotoAsset,
   maxDim: number,
   preferThumbnail = false
 ): Promise<DrawableSource | null> {
+  const res = await decodePhotoAtTargetResolutionWithMeta(photo, maxDim, preferThumbnail);
+  return res ? res.canvas : null;
+}
+
+async function decodePhotoAtTargetResolutionWithMeta(
+  photo: PhotoAsset,
+  maxDim: number,
+  preferThumbnail = false
+): Promise<DecodedTileResult | null> {
   // For interactive previews, prefer lightweight thumbBlob/thumbnailUrl for instant opens & zero lag.
-  // For final exports (preferThumbnail === false), prefer full-res blob/file, then handle file,
-  // then true full-res URL (including Electron lumi-media://local/fullres or /media), and only
-  // fall back to thumbBlob as a last resort.
+  // For final exports / crisp upgrades (preferThumbnail === false), ignore thumbBlob AND legacy
+  // duplicate fullBlob copies so we always resolve true full-res disk sources first.
+  const usableFullBlob = isLegacyDuplicateFullBlob(photo) ? undefined : photo.fullBlob;
   let blob: Blob | undefined = preferThumbnail
-    ? photo.thumbBlob || photo.fullBlob || photo.jpgFile
-    : photo.fullBlob || photo.jpgFile;
+    ? photo.thumbBlob || usableFullBlob || photo.jpgFile
+    : usableFullBlob || photo.jpgFile;
   let isBakedThumb = Boolean(blob && blob === photo.thumbBlob);
+  let resolvedSource = preferThumbnail
+    ? blob === photo.thumbBlob
+      ? 'thumb-blob'
+      : 'full-blob'
+    : blob === photo.jpgFile
+    ? 'jpg-file'
+    : blob
+    ? 'full-blob'
+    : '';
 
   if (!preferThumbnail && !blob && photo.jpgHandle && typeof photo.jpgHandle.getFile === 'function') {
     try {
@@ -763,9 +824,42 @@ async function decodePhotoAtTargetResolution(
       if (file && file.size > 0) {
         blob = file;
         isBakedThumb = false;
+        resolvedSource = 'jpg-handle';
       }
     } catch {
       // Continue to URL resolution
+    }
+  }
+
+  // If we have an unverified fullBlob on a disk-backed photo, decode-check it before skipping disk URL/IPC.
+  if (!preferThumbnail && blob && blob === photo.fullBlob && typeof createImageBitmap === 'function') {
+    try {
+      const decoded = await decodeBlobWithUprightOrientation(blob, photo, isBakedThumb);
+      if (shouldRejectSmallFullResCandidate(decoded.orientedW, decoded.orientedH, photo)) {
+        logWarn(
+          'preview',
+          `Contact Sheet ignored thumbnail-sized fullBlob (${decoded.orientedW}x${decoded.orientedH}) for ${photo.displayFilename}; fetching disk full-res`
+        );
+        decoded.bitmap.close();
+        blob = undefined;
+        isBakedThumb = false;
+        resolvedSource = '';
+      } else {
+        registerPhotoBaseDimensions(photo.id, decoded.orientedW, decoded.orientedH);
+        const tileCanvas = drawOrientedSourceToCanvas(
+          decoded.bitmap,
+          decoded.bitmap.width,
+          decoded.bitmap.height,
+          decoded.transform,
+          maxDim,
+          'high'
+        );
+        decoded.bitmap.close();
+        return { canvas: tileCanvas, usedThumbFallback: false, source: resolvedSource || 'full-blob' };
+      }
+    } catch {
+      blob = undefined;
+      resolvedSource = '';
     }
   }
 
@@ -780,6 +874,11 @@ async function decodePhotoAtTargetResolution(
         const isAlreadyBakedBlobUrl =
           exportUrl.startsWith('blob:') && exportUrl !== photo.thumbnailUrl;
         isBakedThumb = fetchedFull.bakedUpright || isAlreadyBakedBlobUrl;
+        resolvedSource = exportUrl.includes('lumi-media://local/fullres')
+          ? 'lumi-fullres'
+          : exportUrl.includes('lumi-media://local/media')
+          ? 'lumi-media'
+          : 'fullres-url';
       } else {
         logWarn(
           'preview',
@@ -821,6 +920,7 @@ async function decodePhotoAtTargetResolution(
                     : 'image/jpeg',
                 });
                 isBakedThumb = false;
+                resolvedSource = 'ipc-jpg';
                 break;
               }
             } catch (err) {
@@ -838,6 +938,7 @@ async function decodePhotoAtTargetResolution(
                 bytesCopy.set(res.jpegBytes);
                 blob = new Blob([bytesCopy], { type: res.mimeType || 'image/jpeg' });
                 isBakedThumb = Boolean(res.bakedUpright);
+                resolvedSource = 'ipc-raw';
                 break;
               }
               logWarn(
@@ -858,6 +959,7 @@ async function decodePhotoAtTargetResolution(
     }
   }
 
+  let usedThumbFallback = preferThumbnail && resolvedSource === 'thumb-blob';
   if (!blob && photo.thumbBlob) {
     if (!preferThumbnail && !photo.isSample) {
       logWarn(
@@ -868,6 +970,8 @@ async function decodePhotoAtTargetResolution(
     }
     blob = photo.thumbBlob;
     isBakedThumb = true;
+    usedThumbFallback = true;
+    resolvedSource = 'thumb-fallback';
   }
 
   if (blob && typeof createImageBitmap === 'function') {
@@ -883,7 +987,20 @@ async function decodePhotoAtTargetResolution(
         preferThumbnail ? 'medium' : 'high'
       );
       decoded.bitmap.close();
-      return tileCanvas;
+      const actuallyTinyFallback =
+        usedThumbFallback ||
+        (!preferThumbnail && shouldRejectSmallFullResCandidate(tileCanvas.width, tileCanvas.height, photo));
+      if (!preferThumbnail && !actuallyTinyFallback) {
+        logInfo(
+          'preview',
+          `Contact Sheet decoded ${photo.displayFilename}: ${tileCanvas.width}x${tileCanvas.height} via ${resolvedSource || 'full-res'}`
+        );
+      }
+      return {
+        canvas: tileCanvas,
+        usedThumbFallback: actuallyTinyFallback,
+        source: resolvedSource || 'blob',
+      };
     } catch {
       // Fallback to URL fetch / HTMLImageElement below
     }
@@ -917,7 +1034,13 @@ async function decodePhotoAtTargetResolution(
           preferThumbnail ? 'medium' : 'high'
         );
         decoded.bitmap.close();
-        return tileCanvas;
+        return {
+          canvas: tileCanvas,
+          usedThumbFallback:
+            isThumbSrc ||
+            (!preferThumbnail && shouldRejectSmallFullResCandidate(tileCanvas.width, tileCanvas.height, photo)),
+          source: isThumbSrc ? 'thumb-url' : 'url',
+        };
       } catch {
         // Fall back to HTMLImageElement below
       }
@@ -943,7 +1066,7 @@ async function decodePhotoAtTargetResolution(
   const orientedH = transform.swapAxes ? iw : ih;
   registerPhotoBaseDimensions(photo.id, orientedW, orientedH);
 
-  return drawOrientedSourceToCanvas(
+  const tileCanvas = drawOrientedSourceToCanvas(
     img,
     iw,
     ih,
@@ -951,6 +1074,13 @@ async function decodePhotoAtTargetResolution(
     maxDim,
     preferThumbnail ? 'medium' : 'high'
   );
+  return {
+    canvas: tileCanvas,
+    usedThumbFallback:
+      isThumbSrc ||
+      (!preferThumbnail && shouldRejectSmallFullResCandidate(tileCanvas.width, tileCanvas.height, photo)),
+    source: isThumbSrc ? 'thumb-img' : 'img',
+  };
 }
 
 /**
@@ -1067,11 +1197,11 @@ export async function loadSheetCellTile(
 
     const hiJob = (async (): Promise<DrawableSource | null> => {
       try {
-        const tile = await decodePhotoAtTargetResolution(photo, PREVIEW_TILE_MAX_DIM, false);
-        if (tile) {
-          putInPreviewHiResCache(hiKey, tile);
+        const res = await decodePhotoAtTargetResolutionWithMeta(photo, PREVIEW_TILE_MAX_DIM, false);
+        if (res && !res.usedThumbFallback) {
+          putInPreviewHiResCache(hiKey, res.canvas);
         }
-        return tile;
+        return res ? res.canvas : null;
       } catch {
         return null;
       } finally {
@@ -1151,15 +1281,15 @@ export async function loadSheetCellFullResTile(
           // Fall back to URL/thumb sources
         }
       }
-      const tile = await decodePhotoAtTargetResolution(
+      const res = await decodePhotoAtTargetResolutionWithMeta(
         candidatePhoto,
         FULL_RES_ZOOM_MAX_DIM,
         false
       );
-      if (tile) {
-        putInFullResCache(cacheKey, tile);
+      if (res && !res.usedThumbFallback) {
+        putInFullResCache(cacheKey, res.canvas);
       }
-      return tile;
+      return res ? res.canvas : null;
     } catch {
       return null;
     } finally {

@@ -9,6 +9,10 @@ import {
 import { extractDateAndHourSearchTokens, matchesPhotoSmartSearch, parseSmartSearchQuery } from './smartSearch';
 import { computeFilteredPhotos } from './cullingLogic';
 import { computeIncrementalResyncDiff } from './projectSources';
+import {
+  isLegacyDuplicateFullBlob,
+  shouldRejectSmallFullResCandidate,
+} from './contactSheetRenderer';
 
 function makePhoto(overrides: Partial<PhotoAsset> & { id: string }): PhotoAsset {
   return {
@@ -180,5 +184,55 @@ describe('computeIncrementalResyncDiff path-independent preview carry-over', () 
     assert.ok(diff.reboundCacheMappings.length >= 1);
     assert.equal(diff.reboundCacheMappings[0].fileFingerprint, 'fp-7777');
     assert.equal(diff.reboundCacheMappings[0].newPath, 'D:/Shoot/Selects/DSC_7777.NEF');
+  });
+});
+
+describe('Contact Sheet full-res thumbnail poisoning guards', () => {
+  it('flags legacy duplicate fullBlob referencing or matching thumbBlob size on disk-backed photos', () => {
+    const thumb = new Blob([new Uint8Array(1234)], { type: 'image/jpeg' });
+    const sameSizeCopy = new Blob([new Uint8Array(1234)], { type: 'image/jpeg' });
+    const realFull = new Blob([new Uint8Array(50_000)], { type: 'image/jpeg' });
+
+    const sameRef = makePhoto({
+      id: 'cs-1',
+      filePath: 'I:/RAW/DSC_0760.NEF',
+      thumbBlob: thumb,
+      fullBlob: thumb,
+    });
+    assert.equal(isLegacyDuplicateFullBlob(sameRef), true);
+
+    const sameBytesCopy = makePhoto({
+      id: 'cs-2',
+      filePath: 'I:/RAW/DSC_0761.NEF',
+      thumbBlob: thumb,
+      fullBlob: sameSizeCopy,
+    });
+    assert.equal(isLegacyDuplicateFullBlob(sameBytesCopy), true);
+
+    const distinctReal = makePhoto({
+      id: 'cs-3',
+      filePath: 'I:/RAW/DSC_0762.NEF',
+      thumbBlob: thumb,
+      fullBlob: realFull,
+    });
+    assert.equal(isLegacyDuplicateFullBlob(distinctReal), false);
+  });
+
+  it('rejects <=520px decoded candidates on non-sample disk-backed photos', () => {
+    const diskPhoto = makePhoto({
+      id: 'cs-4',
+      filePath: 'I:/RAW/DSC_0760.NEF',
+    });
+    assert.equal(shouldRejectSmallFullResCandidate(420, 280, diskPhoto), true);
+    assert.equal(shouldRejectSmallFullResCandidate(280, 420, diskPhoto), true);
+    assert.equal(shouldRejectSmallFullResCandidate(1400, 933, diskPhoto), false);
+    assert.equal(shouldRejectSmallFullResCandidate(6016, 4016, diskPhoto), false);
+
+    const samplePhoto = makePhoto({
+      id: 'sample-1',
+      isSample: true,
+      filePath: 'I:/RAW/SAMPLE.NEF',
+    });
+    assert.equal(shouldRejectSmallFullResCandidate(420, 280, samplePhoto), false);
   });
 });

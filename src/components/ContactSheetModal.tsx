@@ -1929,14 +1929,17 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
     };
   }, [open, currentPage, exportResolutionIdx]);
 
-  // Upgrade zoomed Contact Sheet cells (zoom > 1.05) to full-resolution cached tiles after wheel/drag settles
+  // Upgrade zoomed Contact Sheet cells (per-cell zoom > 1.05 OR whole-sheet zoom > 1.05) to full-resolution cached tiles after wheel/drag settles
+  const isSheetZoomed = sheetZoom > 1.05;
   useEffect(() => {
     if (!open || !currentPage || !previewCanvasRef.current) return;
     const zoomedPhotos = currentPage.photos.filter((photo) => {
+      if (getCachedFullResTile(photo)) return false;
+      if (isSheetZoomed) return true;
       const key = getContactSheetCellCropKey(currentPage.categoryId, photo.id);
       const crop = cellCrops[key] || cellCrops[photo.id];
       const z = crop?.zoom || 1;
-      return z > 1.05 && !getCachedFullResTile(photo);
+      return z > 1.05;
     });
     if (zoomedPhotos.length === 0) return;
 
@@ -1954,7 +1957,7 @@ const ContactSheetModalImpl: React.FC<ContactSheetModalProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, currentPage, cellCrops]);
+  }, [open, currentPage, cellCrops, isSheetZoomed]);
 
   // Debounced next-slide prefetch strictly decoupled from clicks, crops, and selection updates
   useEffect(() => {
