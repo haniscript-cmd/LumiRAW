@@ -3,6 +3,7 @@ import {
   ArrowDownAZ,
   ArrowUpZA,
   Ban,
+  Calendar,
   Camera,
   Check,
   ChevronDown,
@@ -22,10 +23,11 @@ import {
   Star,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
-import { isPhotoEdited } from '../utils/xmpSidecar';
 import {
   Category,
+  DateFilter,
   ExifFacetFilter,
   ExifFacetKey,
   FileTypeFilter,
@@ -40,13 +42,15 @@ import {
   CATEGORY_COLOR_PALETTE,
   getCategoryQuickKey,
   getNextAutoTagName,
-  rankCategoriesForQuickViews,
   sortCategoriesForDisplay,
 } from '../utils/cullingLogic';
 import {
+  buildDateHierarchyCounts,
   buildExifFacetBuckets,
   buildRatingCounts,
   EXIF_SUB_SORT_KEYS,
+  formatDateFilterLabel,
+  formatMonthShort,
 } from '../utils/exifAndRating';
 import { computeFileTypeCounts } from '../utils/releasePolish';
 import {
@@ -56,7 +60,6 @@ import {
   hasPhotoDragPayload,
   isShiftActiveOrRecent,
 } from '../utils/gridSelectionAndDrag';
-import { ResizeHandle } from './ResizeHandle';
 import { TagAvatar } from './TagAvatar';
 import { FolderTreePanel } from './FolderTreePanel';
 import { SlidingIndicator } from './SlidingIndicator';
@@ -98,6 +101,8 @@ interface CategorySidebarProps {
   onChangeExifFacetFilter?: (next: ExifFacetFilter) => void;
   fileTypeFilter?: FileTypeFilter;
   onChangeFileTypeFilter?: (next: FileTypeFilter) => void;
+  dateFilter?: DateFilter | null;
+  onChangeDateFilter?: (next: DateFilter | null) => void;
   onClearAllFilters?: () => void;
   activeBank: number;
   onCycleBank: () => void;
@@ -190,6 +195,8 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
   onChangeExifFacetFilter,
   fileTypeFilter = { kind: 'all' },
   onChangeFileTypeFilter,
+  dateFilter = null,
+  onChangeDateFilter,
   onClearAllFilters,
   activeBank,
   onCycleBank,
@@ -294,9 +301,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
   const [tagSortBy, setTagSortBy] = useState<TagSortBy>('manual');
   const [tagSortDir, setTagSortDir] = useState<TagSortDir>('asc');
   const [copyMenuOpen, setCopyMenuOpen] = useState(false);
-  const [ratingsExpanded, setRatingsExpanded] = useState(true);
-  const [exifExpanded, setExifExpanded] = useState(false);
-  const [fileTypeExpanded, setFileTypeExpanded] = useState(true);
+  const [activeFilterTab, setActiveFilterTab] = useState<'type' | 'rating' | 'camera' | 'date'>('type');
+  const [filterPanelOpen, setFilterPanelOpen] = useState(true);
+  const filterTabListRef = useRef<HTMLDivElement>(null);
   const [rawExtsExpanded, setRawExtsExpanded] = useState(true);
   const [activeExifTab, setActiveExifTab] = useState<ExifFacetKey>('camera');
 
@@ -311,14 +318,12 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
     totalNonRejected,
     untaggedCount,
     taggedCount,
-    editedCount,
     rejectedCount,
     categoryCounts,
   } = useMemo(() => {
     let nonRejected = 0;
     let untagged = 0;
     let tagged = 0;
-    let edited = 0;
     let rejected = 0;
     const counts: Record<string, number> = {};
     for (const c of categories) counts[c.id] = 0;
@@ -329,7 +334,6 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
         continue;
       }
       nonRejected++;
-      if (isPhotoEdited(p)) edited++;
       if (p.categoryIds.length === 0) {
         untagged++;
       } else {
@@ -343,26 +347,111 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
       totalNonRejected: nonRejected,
       untaggedCount: untagged,
       taggedCount: tagged,
-      editedCount: edited,
       rejectedCount: rejected,
       categoryCounts: counts,
     };
   }, [categories, photos]);
 
-  // Quick Views smart-ranked categories (combination of user view count + photo volume)
-  const smartQuickViewCategories = useMemo(
-    () => rankCategoriesForQuickViews(categories, categoryCounts),
-    [categories, categoryCounts]
-  );
-
   // Single-pass star rating counts (non-rejected photos)
   const ratingCounts = useMemo(() => buildRatingCounts(photos), [photos]);
 
-  // Single-pass detected Camera & 4-way EXIF facet buckets for the selected Quick View tab
+  // Single-pass detected Camera & 4-way EXIF facet buckets
   const exifFacetBuckets = useMemo(
     () => buildExifFacetBuckets(photos, activeExifTab),
     [photos, activeExifTab]
   );
+
+  // Single-pass Year -> Month -> Day (+ per-day hour histogram) counts for the Date tab
+  const dateHierarchy = useMemo(() => buildDateHierarchyCounts(photos), [photos]);
+
+  const activeYearBucket = useMemo(
+    () =>
+      dateFilter?.year
+        ? dateHierarchy.years.find((y) => y.year === dateFilter.year) || null
+        : null,
+    [dateHierarchy.years, dateFilter?.year]
+  );
+
+  const activeMonthBucket = useMemo(
+    () =>
+      activeYearBucket && dateFilter?.month
+        ? activeYearBucket.months.find((m) => m.month === dateFilter.month) || null
+        : null,
+    [activeYearBucket, dateFilter?.month]
+  );
+
+  const activeDayBucket = useMemo(
+    () =>
+      activeMonthBucket && dateFilter?.day
+        ? activeMonthBucket.days.find((d) => d.day === dateFilter.day) || null
+        : null,
+    [activeMonthBucket, dateFilter?.day]
+  );
+
+  const activeSidebarPills = useMemo(() => {
+    const pills: Array<{ id: string; label: string; tone?: 'accent' | 'rose'; onRemove: () => void }> = [];
+    if (fileTypeFilter.kind !== 'all') {
+      pills.push({
+        id: 'type',
+        label:
+          fileTypeFilter.kind === 'jpeg'
+            ? 'JPEG'
+            : fileTypeFilter.ext
+            ? `.${fileTypeFilter.ext}`
+            : 'RAW',
+        onRemove: () => onChangeFileTypeFilter?.({ kind: 'all' }),
+      });
+    }
+    if (filterMode === 'tagged') {
+      pills.push({ id: 'mode-tagged', label: 'Tagged', onRemove: () => onSelectFilterMode('all') });
+    } else if (filterMode === 'untagged') {
+      pills.push({ id: 'mode-untagged', label: 'Untagged', onRemove: () => onSelectFilterMode('all') });
+    } else if (filterMode === 'rejected') {
+      pills.push({ id: 'mode-rejected', label: 'Rejected', tone: 'rose', onRemove: () => onSelectFilterMode('all') });
+    }
+    if (ratingFilter) {
+      pills.push({
+        id: 'rating',
+        label:
+          ratingFilter === 'unrated'
+            ? 'Unrated'
+            : `${ratingFilter.stars}★${ratingFilter.mode === 'gte' ? '+' : ''}`,
+        tone: 'accent',
+        onRemove: () => onChangeRatingFilter?.(null),
+      });
+    }
+    if (exifFacetFilter) {
+      pills.push({
+        id: 'exif',
+        label: exifFacetFilter.value,
+        onRemove: () => onChangeExifFacetFilter?.(null),
+      });
+    }
+    if (dateFilter && formatDateFilterLabel(dateFilter)) {
+      pills.push({
+        id: 'date',
+        label: formatDateFilterLabel(dateFilter),
+        onRemove: () => onChangeDateFilter?.(null),
+      });
+    }
+    return pills;
+  }, [
+    fileTypeFilter,
+    filterMode,
+    ratingFilter,
+    exifFacetFilter,
+    dateFilter,
+    onChangeFileTypeFilter,
+    onSelectFilterMode,
+    onChangeRatingFilter,
+    onChangeExifFacetFilter,
+    onChangeDateFilter,
+  ]);
+
+  const hasAnyActiveFilter =
+    activeSidebarPills.length > 0 ||
+    selectedCategoryIds.length > 0 ||
+    excludedCategoryIds.length > 0;
 
   // People & Tags sorted display list (preserves manual array order when switching back to 'manual')
   const displayedCategories = useMemo(
@@ -640,222 +729,115 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
         </div>
       ) : (
         <>
-      {/* Resizable & Scrollable Quick Views Section (System Filters + Smart-Ranked Tags) */}
+      {/* Consolidated 4-Tab Filter Area: Type | Rating | Camera | Date */}
       <div
-        data-testid="quick-views-panel"
-        style={{ height: `${Math.min(quickViewsHeight, 260)}px`, contain: 'layout style paint' }}
-        className="flex flex-col shrink-0 min-h-[110px] overflow-hidden"
+        data-testid="sidebar-filter-tabs-panel"
+        className="border-b border-neutral-800/80 shrink-0 bg-[#111216]/70"
       >
-        <div className="px-3.5 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-500 flex items-center justify-between shrink-0 gap-1.5">
-          <span className="truncate">Quick Views</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {(ratingFilter || exifFacetFilter || selectedCategoryIds.length > 0 || excludedCategoryIds.length > 0) &&
-              onClearAllFilters && (
-                <button
-                  type="button"
-                  data-testid="quick-views-clear-all"
-                  onClick={onClearAllFilters}
-                  className="text-[10px] font-medium text-neutral-200 hover:text-white hover:underline cursor-pointer"
-                >
-                  Clear
-                </button>
-              )}
-            <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
-              {photos.length} total
-            </span>
-          </div>
-        </div>
-
         <div
-          data-testid="quick-views-scroll"
-          className="flex-1 overflow-y-auto px-2.5 pb-2 space-y-0.5"
+          ref={filterTabListRef}
+          role="tablist"
+          aria-label="Catalog filters"
+          className="relative grid grid-cols-4 border-b border-neutral-800/60"
         >
           {(
             [
-              { id: 'all', label: 'All Photos', count: totalNonRejected },
-              { id: 'untagged', label: 'Untagged Only', count: untaggedCount },
-              { id: 'tagged', label: 'Tagged', count: taggedCount },
-              { id: 'edited', label: 'Edited', count: editedCount },
-              { id: 'rejected', label: 'Rejected (X)', count: rejectedCount },
-            ] as Array<{ id: FilterMode; label: string; count: number }>
-          ).map((item) => {
-            const isActive =
-              filterMode === item.id &&
-              selectedCategoryIds.length === 0 &&
-              excludedCategoryIds.length === 0 &&
-              !ratingFilter &&
-              !exifFacetFilter;
+              {
+                id: 'type' as const,
+                label: 'Type',
+                hasFilter: fileTypeFilter.kind !== 'all',
+              },
+              {
+                id: 'rating' as const,
+                label: 'Rating',
+                hasFilter:
+                  ratingFilter !== null ||
+                  filterMode === 'tagged' ||
+                  filterMode === 'untagged' ||
+                  filterMode === 'rejected',
+              },
+              {
+                id: 'camera' as const,
+                label: 'Camera',
+                hasFilter: exifFacetFilter !== null,
+              },
+              {
+                id: 'date' as const,
+                label: 'Date',
+                hasFilter: Boolean(
+                  dateFilter &&
+                    (dateFilter.year ||
+                      dateFilter.month ||
+                      dateFilter.day ||
+                      dateFilter.hourStart !== undefined ||
+                      dateFilter.hourEnd !== undefined)
+                ),
+              },
+            ]
+          ).map((tab) => {
+            const isSelected = activeFilterTab === tab.id && filterPanelOpen;
             return (
               <button
-                key={item.id}
+                key={tab.id}
                 type="button"
+                role="tab"
+                data-active={isSelected ? 'true' : 'false'}
+                aria-selected={isSelected}
+                data-testid={`sidebar-filter-tab-${tab.id}`}
                 onClick={() => {
-                  onSelectFilterMode(item.id);
-                  if (selectedCategoryIds.length > 0 || excludedCategoryIds.length > 0) {
-                    onClearCategoryFilter();
+                  if (activeFilterTab === tab.id && filterPanelOpen) {
+                    setFilterPanelOpen(false);
+                  } else {
+                    setActiveFilterTab(tab.id);
+                    setFilterPanelOpen(true);
                   }
-                  if (ratingFilter) onChangeRatingFilter?.(null);
-                  if (exifFacetFilter) onChangeExifFacetFilter?.(null);
                 }}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-neutral-800/90 text-white border border-neutral-700/80'
-                    : 'text-neutral-400 hover:bg-neutral-800/50 hover:text-neutral-100 border border-transparent'
+                className={`relative h-8 px-1 text-[10.5px] font-semibold tracking-wide flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'text-white'
+                    : tab.hasFilter
+                    ? 'text-neutral-200 hover:text-white'
+                    : 'text-neutral-500 hover:text-neutral-200'
                 }`}
               >
-                <span className="truncate">{item.label}</span>
-                <span
-                  className={`font-mono text-xs tabular-nums ${
-                    isActive ? 'text-white font-semibold' : 'text-neutral-400'
-                  }`}
-                >
-                  {item.count}
-                </span>
+                <span className="truncate">{tab.label}</span>
+                {tab.hasFilter && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--st-accent)] shrink-0" />
+                )}
               </button>
             );
           })}
-
-          {rejectedCount > 0 && (
-            <button
-              type="button"
-              onClick={onPurgeRejectedPhotos}
-              className="w-full mt-1 flex items-center justify-between px-2.5 py-1 rounded-md text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition-colors"
-            >
-              <span className="flex items-center gap-1.5 truncate">
-                <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                Delete Rejected
-              </span>
-              <span className="font-mono text-xs font-semibold tabular-nums">
-                {rejectedCount}
-              </span>
-            </button>
+          {filterPanelOpen && (
+            <SlidingIndicator
+              containerRef={filterTabListRef}
+              activeSelector='[role="tab"][aria-selected="true"]'
+              dependencyKey={`${activeFilterTab}:${filterPanelOpen}`}
+              className="rounded-none bg-white/[0.04] border-b-2 border-[var(--st-accent)]"
+            />
           )}
-
-          {/* Smart-Ranked Dynamic Tags inside Quick Views */}
-          {smartQuickViewCategories.length > 0 && (
-            <div className="pt-1.5 mt-1.5 border-t border-neutral-800/70 space-y-0.5">
-              {smartQuickViewCategories.map((cat) => {
-                const isSelected =
-                  selectedCategoryIds.length === 1 && selectedCategoryIds[0] === cat.id;
-                const count = categoryCounts[cat.id] || 0;
-                return (
-                  <button
-                    key={`qv_${cat.id}`}
-                    type="button"
-                    data-drop-tag-id={cat.id}
-                    data-testid={`quick-view-tag-${cat.id}`}
-                    data-drop-active={photoDropCatId === `qv_${cat.id}` ? 'true' : 'false'}
-                    onClick={() => onSelectQuickViewTag(cat.id)}
-                    onDragOver={(e) => {
-                      if (hasPhotoDragPayload(e.dataTransfer)) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        e.dataTransfer.dropEffect = 'copy';
-                        if (photoDropCatId !== `qv_${cat.id}`) {
-                          setPhotoDropCatId(`qv_${cat.id}`);
-                        }
-                      }
-                    }}
-                    onDragLeave={() => {
-                      if (photoDropCatId === `qv_${cat.id}`) setPhotoDropCatId(null);
-                    }}
-                    onDrop={(e) => {
-                      if (!hasPhotoDragPayload(e.dataTransfer)) return;
-                      e.preventDefault();
-                      e.stopPropagation();
-                      const ids = decodeDraggedPhotoIds(e.dataTransfer);
-                      setPhotoDropCatId(null);
-                      clearActiveDraggedPhotoIds();
-                      if (ids.length > 0) onAssignPhotosToCategory?.(ids, cat.id);
-                    }}
-                    onContextMenu={(e) => {
-                      if (onQuickViewTagContextMenu) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        onQuickViewTagContextMenu(e, cat);
-                      }
-                    }}
-                    title={`${cat.name} · ${count} photos · ${cat.viewCount || 0} views — Drop photos here to tag`}
-                    className={`w-full flex items-center justify-between px-2 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                      photoDropCatId === `qv_${cat.id}`
-                        ? 'bg-white/15 text-white border border-white/50 ring-1 ring-white/25'
-                        : isSelected
-                        ? 'bg-neutral-800/90 text-white border border-neutral-600/80'
-                        : 'text-neutral-300 hover:bg-neutral-800/55 hover:text-white border border-transparent'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <TagAvatar category={cat} size="sm" shape="rounded" />
-                      <span className="truncate">{cat.name}</span>
-                    </span>
-                    <span
-                      className={`font-mono text-xs tabular-nums shrink-0 pl-2 ${
-                        photoDropCatId === `qv_${cat.id}` || isSelected
-                          ? 'text-white font-semibold'
-                          : 'text-neutral-400'
-                      }`}
-                    >
-                      {photoDropCatId === `qv_${cat.id}` && draggedPhotoCount > 0
-                        ? `+${draggedPhotoCount}`
-                        : count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
         </div>
-      </div>
 
-      {/* Vertical Draggable Divider between Quick Views and Standalone Filter Groups / People & Tags */}
-      <ResizeHandle
-        direction="vertical"
-        testId="resize-quickviews-divider"
-        ariaLabel="Resize Quick Views height"
-        onDragDelta={onResizeQuickViews}
-        onReset={onResetQuickViewsHeight}
-      />
-
-      {/* Standalone Collapsible File Type Group (All Files / JPEG / expandable RAW extensions) */}
-      {onChangeFileTypeFilter && (
-        <div
-          data-testid="quick-views-file-type"
-          className="px-3 py-2 border-b border-neutral-800/70 shrink-0"
-        >
-          <button
-            type="button"
-            onClick={() => setFileTypeExpanded((e) => !e)}
-            aria-expanded={fileTypeExpanded}
-            className="w-full flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-neutral-500 hover:text-neutral-200 cursor-pointer st-seg-btn"
-          >
-            <span className="flex items-center gap-1.5 min-w-0">
-              <ChevronRight
-                data-open={fileTypeExpanded ? 'true' : 'false'}
-                className="w-3 h-3 shrink-0 st-chevron"
-              />
-              <Layers className="w-3 h-3 text-neutral-400 shrink-0" />
-              <span className="truncate">File Type</span>
-            </span>
-            {fileTypeFilter.kind !== 'all' && (
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--st-accent)] shrink-0" />
-            )}
-          </button>
-
-          <div className="st-collapse" data-open={fileTypeExpanded ? 'true' : 'false'}>
-            <div className="st-collapse-inner">
-              <div className="pt-1.5 space-y-0.5">
+        {/* Collapsible Tab Body */}
+        {filterPanelOpen && (
+          <div className="px-2.5 py-2 max-h-[210px] overflow-y-auto">
+            {activeFilterTab === 'type' && onChangeFileTypeFilter && (
+              <div data-testid="filter-tab-body-type" className="space-y-0.5">
                 <button
                   type="button"
                   data-testid="file-type-filter-all"
-                  onClick={() => onChangeFileTypeFilter({ kind: 'all' })}
+                  onClick={() => {
+                    onChangeFileTypeFilter({ kind: 'all' });
+                  }}
                   className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                     fileTypeFilter.kind === 'all'
                       ? 'bg-neutral-800/90 text-white border border-neutral-700/80'
                       : 'text-neutral-400 hover:bg-neutral-800/60 hover:text-neutral-100 border border-transparent'
                   }`}
                 >
-                  <span className="truncate">All Files</span>
+                  <span className="flex items-center gap-1.5 truncate">
+                    <Layers className="w-3 h-3 text-neutral-400 shrink-0" />
+                    All
+                  </span>
                   <span className="font-mono text-[11px] tabular-nums">{fileTypeCounts.all}</span>
                 </button>
 
@@ -947,239 +929,448 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({
                   )}
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Standalone Collapsible Ratings Group (compact horizontal 1★–5★ + Unrated row) */}
-      {onChangeRatingFilter && (
-        <div
-          data-testid="quick-views-ratings"
-          className="px-3 py-2 border-b border-neutral-800/70 shrink-0"
-        >
-          <div className="flex items-center justify-between gap-1.5">
-            <button
-              type="button"
-              onClick={() => setRatingsExpanded((e) => !e)}
-              aria-expanded={ratingsExpanded}
-              className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-500 hover:text-neutral-200 cursor-pointer st-seg-btn"
-            >
-              <ChevronRight
-                data-open={ratingsExpanded ? 'true' : 'false'}
-                className="w-3 h-3 shrink-0 st-chevron"
-              />
-              <Star className="w-3 h-3 text-neutral-400 shrink-0" />
-              <span>Ratings</span>
-              {ratingFilter && (
-                <span className="w-1.5 h-1.5 rounded-full bg-white/80 shrink-0" />
-              )}
-            </button>
-            <span className="text-[9.5px] font-mono text-neutral-500">
-              {ratingFilter === 'unrated'
-                ? 'Unrated'
-                : ratingFilter
-                  ? `${ratingFilter.stars}★${ratingFilter.mode === 'gte' ? '+' : ''}`
-                  : 'Click: = / + / off'}
-            </span>
-          </div>
-
-          <div className="st-collapse" data-open={ratingsExpanded ? 'true' : 'false'}>
-            <div className="st-collapse-inner">
-            <div className="flex items-center gap-1 pt-1.5">
-              {[1, 2, 3, 4, 5].map((stars) => {
-                const activeMode =
-                  ratingFilter !== null &&
-                  ratingFilter !== 'unrated' &&
-                  ratingFilter.stars === stars
-                    ? ratingFilter.mode
-                    : null;
-                const exactCount = ratingCounts.exact[stars] || 0;
-                const gteCount = ratingCounts.atLeast[stars] || 0;
-                return (
-                  <button
-                    key={`rate_${stars}`}
-                    type="button"
-                    data-testid={`quick-view-rating-${stars}`}
-                    data-mode={activeMode || 'off'}
-                    onClick={() => {
-                      const next =
-                        !ratingFilter || ratingFilter === 'unrated' || ratingFilter.stars !== stars
-                          ? { stars, mode: 'eq' as const }
-                          : ratingFilter.mode === 'eq'
-                            ? { stars, mode: 'gte' as const }
-                            : null;
-                      if (next) onSelectFilterMode('all');
-                      onChangeRatingFilter(next);
-                    }}
-                    title={
-                      activeMode === 'eq'
-                        ? `Exact ${stars}★ (${exactCount} photos) — click again for ${stars}★+`
-                        : activeMode === 'gte'
-                          ? `${stars}★ or higher (${gteCount} photos) — click again to clear`
-                          : `Click for exact ${stars}★ (${exactCount}) · twice for ${stars}★+ (${gteCount})`
-                    }
-                    className={`flex-1 min-w-0 h-6 rounded-md border text-[10px] font-mono tabular-nums flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                      activeMode === 'gte'
-                        ? 'bg-[var(--st-accent)]/20 border-[var(--st-accent)]/70 text-[var(--st-accent-text)] font-semibold'
-                        : activeMode === 'eq'
-                          ? 'bg-white/15 border-white/45 text-white font-semibold'
-                          : 'bg-[#141518] border-neutral-800 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'
-                    }`}
-                  >
-                    <span>{stars}</span>
-                    <Star
-                      className={`w-2.5 h-2.5 shrink-0 ${
-                        activeMode === 'gte'
-                          ? 'text-[var(--st-accent)] fill-[var(--st-accent)]'
-                          : activeMode === 'eq'
-                            ? 'text-white fill-white'
-                            : 'text-neutral-500'
-                      }`}
-                    />
-                    {activeMode === 'gte' && <span className="text-[9px] leading-none">+</span>}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                data-testid="quick-view-rating-unrated"
-                onClick={() => {
-                  if (ratingFilter === 'unrated') {
-                    onChangeRatingFilter(null);
-                  } else {
-                    onSelectFilterMode('all');
-                    onChangeRatingFilter('unrated');
-                  }
-                }}
-                title={`Unrated (${ratingCounts.unrated} photos)`}
-                className={`h-6 px-1.5 rounded-md border text-[10px] font-medium shrink-0 transition-colors cursor-pointer ${
-                  ratingFilter === 'unrated'
-                    ? 'bg-white/15 border-white/45 text-white font-semibold'
-                    : 'bg-[#141518] border-neutral-800 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'
-                }`}
-              >
-                None
-              </button>
-            </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Standalone Collapsible Camera & EXIF Group (collapsed by default) */}
-      {onChangeExifFacetFilter && (
-        <div
-          data-testid="quick-views-camera-exif"
-          className="px-3 py-2 border-b border-neutral-800/70 shrink-0"
-        >
-          <button
-            type="button"
-            onClick={() => setExifExpanded((e) => !e)}
-            aria-expanded={exifExpanded}
-            className="w-full flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-neutral-500 hover:text-neutral-200 cursor-pointer st-seg-btn"
-          >
-            <span className="flex items-center gap-1.5 min-w-0">
-              <ChevronRight
-                data-open={exifExpanded ? 'true' : 'false'}
-                className="w-3 h-3 shrink-0 st-chevron"
-              />
-              <Camera className="w-3 h-3 text-neutral-400 shrink-0" />
-              <span className="truncate">Camera &amp; EXIF</span>
-            </span>
-            {exifFacetFilter && (
-              <span className="w-1.5 h-1.5 rounded-full bg-white/80 shrink-0" />
             )}
-          </button>
 
-          <div className="st-collapse" data-open={exifExpanded ? 'true' : 'false'}>
-            <div className="st-collapse-inner">
-            <div className="space-y-1.5 pt-1.5">
-              <div
-                role="tablist"
-                aria-label="Camera and exposure facets"
-                className="grid grid-cols-5 gap-0.5 bg-[#141518] p-0.5 rounded-lg border border-neutral-800/80"
-              >
-                {EXIF_SUB_SORT_KEYS.map((tab) => {
-                  const isTabActive = activeExifTab === tab.key;
-                  const hasFilterOnTab = exifFacetFilter?.key === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={isTabActive}
-                      data-testid={`exif-tab-${tab.key}`}
-                      onClick={() => setActiveExifTab(tab.key)}
-                      title={tab.label}
-                      className={`px-1 py-0.5 rounded text-[10px] font-mono font-semibold transition-colors relative cursor-pointer ${
-                        isTabActive
-                          ? 'bg-neutral-800 text-white'
-                          : hasFilterOnTab
-                          ? 'text-neutral-200 hover:bg-neutral-900'
-                          : 'text-neutral-500 hover:text-neutral-200'
-                      }`}
-                    >
-                      {tab.shortLabel}
-                      {hasFilterOnTab && !isTabActive && (
-                        <span className="absolute top-0.5 right-0.5 w-1 h-1 rounded-full bg-white/80" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {exifFacetBuckets.length === 0 ? (
-                <div className="px-2 py-1 text-[11px] text-neutral-500">
-                  No EXIF values detected
-                </div>
-              ) : (
-                <div className="max-h-32 overflow-y-auto space-y-0.5">
-                  {exifFacetBuckets.map((bucket) => {
-                    const isActive =
-                      exifFacetFilter?.key === activeExifTab &&
-                      exifFacetFilter.value === bucket.value;
-                    return (
-                      <button
-                        key={`${activeExifTab}_${bucket.value}`}
-                        type="button"
-                        data-testid={`exif-bucket-${activeExifTab}`}
-                        onClick={() => {
-                          if (isActive) {
-                            onChangeExifFacetFilter(null);
-                          } else {
-                            onSelectFilterMode('all');
-                            onChangeExifFacetFilter({
-                              key: activeExifTab,
-                              value: bucket.value,
-                            });
+            {activeFilterTab === 'rating' && (
+              <div data-testid="filter-tab-body-rating" className="space-y-2">
+                {onChangeRatingFilter && (
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((stars) => {
+                      const activeMode =
+                        ratingFilter !== null &&
+                        ratingFilter !== 'unrated' &&
+                        ratingFilter.stars === stars
+                          ? ratingFilter.mode
+                          : null;
+                      const exactCount = ratingCounts.exact[stars] || 0;
+                      const gteCount = ratingCounts.atLeast[stars] || 0;
+                      return (
+                        <button
+                          key={`rate_${stars}`}
+                          type="button"
+                          data-testid={`quick-view-rating-${stars}`}
+                          data-mode={activeMode || 'off'}
+                          onClick={() => {
+                            const next =
+                              !ratingFilter || ratingFilter === 'unrated' || ratingFilter.stars !== stars
+                                ? { stars, mode: 'eq' as const }
+                                : ratingFilter.mode === 'eq'
+                                  ? { stars, mode: 'gte' as const }
+                                  : null;
+                            onChangeRatingFilter(next);
+                          }}
+                          title={
+                            activeMode === 'eq'
+                              ? `Exact ${stars}★ (${exactCount} photos) — click again for ${stars}★+`
+                              : activeMode === 'gte'
+                                ? `${stars}★ or higher (${gteCount} photos) — click again to clear`
+                                : `Click for exact ${stars}★ (${exactCount}) · twice for ${stars}★+ (${gteCount})`
                           }
-                        }}
-                        title={`Filter by ${bucket.value} (${bucket.count} photos)`}
-                        className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                          isActive
-                            ? 'bg-white/15 text-white border border-white/40'
-                            : 'text-neutral-300 hover:bg-neutral-800/70 hover:text-white border border-transparent'
-                        }`}
-                      >
-                        <span className="truncate font-mono text-[11px]">{bucket.value}</span>
-                        <span
-                          className={`font-mono text-xs tabular-nums shrink-0 pl-2 ${
-                            isActive ? 'text-white font-semibold' : 'text-neutral-400'
+                          className={`flex-1 min-w-0 h-6 rounded-md border text-[10px] font-mono tabular-nums flex items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                            activeMode === 'gte'
+                              ? 'bg-[var(--st-accent)]/20 border-[var(--st-accent)]/70 text-[var(--st-accent-text)] font-semibold'
+                              : activeMode === 'eq'
+                                ? 'bg-white/15 border-white/45 text-white font-semibold'
+                                : 'bg-[#141518] border-neutral-800 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'
                           }`}
                         >
-                          {bucket.count}
-                        </span>
+                          <span>{stars}</span>
+                          <Star
+                            className={`w-2.5 h-2.5 shrink-0 ${
+                              activeMode === 'gte'
+                                ? 'text-[var(--st-accent)] fill-[var(--st-accent)]'
+                                : activeMode === 'eq'
+                                  ? 'text-white fill-white'
+                                  : 'text-neutral-500'
+                            }`}
+                          />
+                          {activeMode === 'gte' && <span className="text-[9px] leading-none">+</span>}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      data-testid="quick-view-rating-unrated"
+                      onClick={() =>
+                        onChangeRatingFilter(ratingFilter === 'unrated' ? null : 'unrated')
+                      }
+                      title={`Unrated (${ratingCounts.unrated} photos)`}
+                      className={`h-6 px-1.5 rounded-md border text-[10px] font-medium shrink-0 transition-colors cursor-pointer ${
+                        ratingFilter === 'unrated'
+                          ? 'bg-white/15 border-white/45 text-white font-semibold'
+                          : 'bg-[#141518] border-neutral-800 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'
+                      }`}
+                    >
+                      None
+                    </button>
+                  </div>
+                )}
+
+                {/* Compact Tagged / Untagged Toggles */}
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    data-testid="rating-tab-tagged-toggle"
+                    onClick={() =>
+                      onSelectFilterMode(filterMode === 'tagged' ? 'all' : 'tagged')
+                    }
+                    className={`h-6 px-2 rounded-md border text-[10.5px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                      filterMode === 'tagged'
+                        ? 'bg-white/15 border-white/45 text-white'
+                        : 'bg-[#141518] border-neutral-800 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'
+                    }`}
+                  >
+                    <span className="truncate">Tagged</span>
+                    <span className="font-mono text-[10px] tabular-nums">{taggedCount}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="rating-tab-untagged-toggle"
+                    onClick={() =>
+                      onSelectFilterMode(filterMode === 'untagged' ? 'all' : 'untagged')
+                    }
+                    className={`h-6 px-2 rounded-md border text-[10.5px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                      filterMode === 'untagged'
+                        ? 'bg-white/15 border-white/45 text-white'
+                        : 'bg-[#141518] border-neutral-800 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'
+                    }`}
+                  >
+                    <span className="truncate">Untagged</span>
+                    <span className="font-mono text-[10px] tabular-nums">{untaggedCount}</span>
+                  </button>
+                </div>
+
+                {/* Rejected row & Delete Rejected shown ONLY when rejectedCount > 0 */}
+                {rejectedCount > 0 && (
+                  <div className="flex items-center gap-1 pt-0.5">
+                    <button
+                      type="button"
+                      data-testid="rating-tab-rejected-toggle"
+                      onClick={() =>
+                        onSelectFilterMode(filterMode === 'rejected' ? 'all' : 'rejected')
+                      }
+                      className={`flex-1 min-w-0 h-6 px-2 rounded-md border text-[10.5px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                        filterMode === 'rejected'
+                          ? 'bg-rose-500/25 border-rose-500/60 text-rose-100'
+                          : 'bg-[#141518] border-rose-500/30 text-rose-300 hover:bg-rose-500/15'
+                      }`}
+                    >
+                      <span className="truncate">Rejected (X)</span>
+                      <span className="font-mono text-[10px] tabular-nums">{rejectedCount}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="rating-tab-delete-rejected"
+                      onClick={onPurgeRejectedPhotos}
+                      title={`Delete ${rejectedCount} rejected photo${rejectedCount === 1 ? '' : 's'}`}
+                      className="h-6 px-2 rounded-md border border-rose-500/35 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-[10.5px] font-medium inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3 shrink-0" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeFilterTab === 'camera' && onChangeExifFacetFilter && (
+              <div data-testid="filter-tab-body-camera" className="space-y-1.5">
+                <div
+                  role="tablist"
+                  aria-label="Camera and exposure facets"
+                  className="grid grid-cols-5 gap-0.5 bg-[#141518] p-0.5 rounded-lg border border-neutral-800/80"
+                >
+                  {EXIF_SUB_SORT_KEYS.map((tab) => {
+                    const isTabActive = activeExifTab === tab.key;
+                    const hasFilterOnTab = exifFacetFilter?.key === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={isTabActive}
+                        data-testid={`exif-tab-${tab.key}`}
+                        onClick={() => setActiveExifTab(tab.key)}
+                        title={tab.label}
+                        className={`px-1 py-0.5 rounded text-[10px] font-mono font-semibold transition-colors relative cursor-pointer ${
+                          isTabActive
+                            ? 'bg-neutral-800 text-white'
+                            : hasFilterOnTab
+                            ? 'text-neutral-200 hover:bg-neutral-900'
+                            : 'text-neutral-500 hover:text-neutral-200'
+                        }`}
+                      >
+                        {tab.shortLabel}
+                        {hasFilterOnTab && !isTabActive && (
+                          <span className="absolute top-0.5 right-0.5 w-1 h-1 rounded-full bg-white/80" />
+                        )}
                       </button>
                     );
                   })}
                 </div>
-              )}
-            </div>
-            </div>
+
+                {exifFacetBuckets.length === 0 ? (
+                  <div className="px-2 py-1 text-[11px] text-neutral-500">
+                    No EXIF values detected
+                  </div>
+                ) : (
+                  <div className="max-h-32 overflow-y-auto space-y-0.5">
+                    {exifFacetBuckets.map((bucket) => {
+                      const isActive =
+                        exifFacetFilter?.key === activeExifTab &&
+                        exifFacetFilter.value === bucket.value;
+                      return (
+                        <button
+                          key={`${activeExifTab}_${bucket.value}`}
+                          type="button"
+                          data-testid={`exif-bucket-${activeExifTab}`}
+                          onClick={() => {
+                            if (isActive) {
+                              onChangeExifFacetFilter(null);
+                            } else {
+                              onChangeExifFacetFilter({
+                                key: activeExifTab,
+                                value: bucket.value,
+                              });
+                            }
+                          }}
+                          title={`Filter by ${bucket.value} (${bucket.count} photos)`}
+                          className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-white/15 text-white border border-white/40'
+                              : 'text-neutral-300 hover:bg-neutral-800/70 hover:text-white border border-transparent'
+                          }`}
+                        >
+                          <span className="truncate font-mono text-[11px]">{bucket.value}</span>
+                          <span
+                            className={`font-mono text-xs tabular-nums shrink-0 pl-2 ${
+                              isActive ? 'text-white font-semibold' : 'text-neutral-400'
+                            }`}
+                          >
+                            {bucket.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeFilterTab === 'date' && onChangeDateFilter && (
+              <div data-testid="filter-tab-body-date" className="space-y-1.5">
+                {dateHierarchy.years.length === 0 ? (
+                  <div className="px-2 py-1 text-[11px] text-neutral-500 flex items-center gap-1.5">
+                    <Calendar className="w-3 h-3 shrink-0" />
+                    <span>No dates found</span>
+                  </div>
+                ) : (
+                  <>
+                    {/* Year row */}
+                    <div className="flex flex-wrap gap-1">
+                      {dateHierarchy.years.map((y) => {
+                        const isActive = dateFilter?.year === y.year;
+                        return (
+                          <button
+                            key={y.year}
+                            type="button"
+                            data-testid={`date-year-${y.year}`}
+                            onClick={() =>
+                              onChangeDateFilter(
+                                isActive && !dateFilter?.month
+                                  ? null
+                                  : { year: y.year }
+                              )
+                            }
+                            className={`px-2 py-0.5 rounded border text-[10.5px] font-mono tabular-nums flex items-center gap-1 transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-white/15 border-white/45 text-white font-semibold'
+                                : 'bg-[#141518] border-neutral-800 text-neutral-300 hover:bg-neutral-800 hover:text-white'
+                            }`}
+                          >
+                            <span>{y.year}</span>
+                            <span className="text-[9.5px] text-neutral-400">{y.count}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Month row (visible once a year is selected) */}
+                    {activeYearBucket && activeYearBucket.months.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-1 border-t border-neutral-800/60">
+                        {activeYearBucket.months.map((m) => {
+                          const isActive = dateFilter?.month === m.month;
+                          return (
+                            <button
+                              key={`${activeYearBucket.year}_${m.month}`}
+                              type="button"
+                              data-testid={`date-month-${activeYearBucket.year}-${m.month}`}
+                              onClick={() =>
+                                onChangeDateFilter(
+                                  isActive && !dateFilter?.day
+                                    ? { year: activeYearBucket.year }
+                                    : { year: activeYearBucket.year, month: m.month }
+                                )
+                              }
+                              className={`px-1.5 py-0.5 rounded border text-[10px] font-mono tabular-nums flex items-center gap-1 transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'bg-[var(--st-accent)]/20 border-[var(--st-accent)]/60 text-[var(--st-accent-text)] font-semibold'
+                                  : 'bg-[#141518] border-neutral-800 text-neutral-300 hover:bg-neutral-800 hover:text-white'
+                              }`}
+                            >
+                              <span>{formatMonthShort(m.month)}</span>
+                              <span className="text-[9px] opacity-75">{m.count}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Day row (visible once a month is selected) */}
+                    {activeMonthBucket && activeMonthBucket.days.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-1 border-t border-neutral-800/60">
+                        {activeMonthBucket.days.map((d) => {
+                          const isActive = dateFilter?.day === d.day;
+                          return (
+                            <button
+                              key={d.dateKey}
+                              type="button"
+                              data-testid={`date-day-${d.dateKey}`}
+                              onClick={() =>
+                                onChangeDateFilter(
+                                  isActive
+                                    ? { year: activeYearBucket!.year, month: activeMonthBucket!.month }
+                                    : {
+                                        year: activeYearBucket!.year,
+                                        month: activeMonthBucket!.month,
+                                        day: d.day,
+                                      }
+                                )
+                              }
+                              className={`px-1.5 py-0.5 rounded border text-[10px] font-mono tabular-nums flex items-center gap-1 transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'bg-white/15 border-white/50 text-white font-semibold'
+                                  : 'bg-[#141518] border-neutral-800 text-neutral-300 hover:bg-neutral-800 hover:text-white'
+                              }`}
+                            >
+                              <span>{d.day}</span>
+                              <span className="text-[9px] opacity-75">{d.count}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Compact hour-range filter revealed ONLY after a specific day is selected */}
+                    {activeDayBucket && (() => {
+                      const hoursSorted = Object.keys(activeDayBucket.hours)
+                        .map(Number)
+                        .sort((a, b) => a - b);
+                      if (hoursSorted.length === 0) return null;
+                      const minH = hoursSorted[0];
+                      const maxH = hoursSorted[hoursSorted.length - 1];
+                      const curStart = dateFilter?.hourStart ?? minH;
+                      const curEnd = dateFilter?.hourEnd ?? maxH;
+                      return (
+                        <div
+                          data-testid="date-hour-range"
+                          className="pt-1.5 border-t border-neutral-800/60 space-y-1"
+                        >
+                          <div className="flex items-center justify-between text-[10px] text-neutral-400">
+                            <span className="font-semibold uppercase tracking-wider">Hour range</span>
+                            <span className="font-mono tabular-nums text-neutral-200">
+                              {String(curStart).padStart(2, '0')}:00 – {String(curEnd).padStart(2, '0')}:59
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              aria-label="Start hour"
+                              data-testid="date-hour-start"
+                              value={curStart}
+                              onChange={(e) => {
+                                const v = Number(e.target.value);
+                                onChangeDateFilter({
+                                  ...dateFilter,
+                                  hourStart: v,
+                                  hourEnd: Math.max(v, curEnd),
+                                });
+                              }}
+                              className="flex-1 h-6 bg-[#141518] border border-neutral-800 rounded px-1 text-[10.5px] font-mono text-neutral-200 focus:outline-none focus:border-neutral-600"
+                            >
+                              {hoursSorted.map((h) => (
+                                <option key={`hs-${h}`} value={h}>
+                                  {String(h).padStart(2, '0')}:00 ({activeDayBucket.hours[h]})
+                                </option>
+                              ))}
+                            </select>
+                            <span className="text-neutral-500 text-[10px]">–</span>
+                            <select
+                              aria-label="End hour"
+                              data-testid="date-hour-end"
+                              value={curEnd}
+                              onChange={(e) => {
+                                const v = Number(e.target.value);
+                                onChangeDateFilter({
+                                  ...dateFilter,
+                                  hourStart: Math.min(curStart, v),
+                                  hourEnd: v,
+                                });
+                              }}
+                              className="flex-1 h-6 bg-[#141518] border border-neutral-800 rounded px-1 text-[10.5px] font-mono text-neutral-200 focus:outline-none focus:border-neutral-600"
+                            >
+                              {hoursSorted.map((h) => (
+                                <option key={`he-${h}`} value={h}>
+                                  {String(h).padStart(2, '0')}:59
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </>
+                )}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
+
+        {/* Active filter pills (including Clear) shown ONLY when at least one filter is active */}
+        {hasAnyActiveFilter && (
+          <div
+            data-testid="sidebar-active-filter-pills"
+            className="px-2.5 py-1.5 border-t border-neutral-800/60 flex flex-wrap items-center gap-1"
+          >
+            {activeSidebarPills.map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={pill.onRemove}
+                className={`h-5 px-1.5 rounded text-[10px] font-medium inline-flex items-center gap-1 cursor-pointer border transition-colors ${
+                  pill.tone === 'rose'
+                    ? 'bg-rose-500/15 border-rose-500/40 text-rose-200 hover:bg-rose-500/25'
+                    : pill.tone === 'accent'
+                    ? 'bg-[var(--st-accent)]/15 border-[var(--st-accent)]/45 text-[var(--st-accent-text)] hover:bg-[var(--st-accent)]/25'
+                    : 'bg-neutral-800 border-neutral-700 text-neutral-200 hover:bg-neutral-700'
+                }`}
+              >
+                <span className="truncate max-w-[110px]">{pill.label}</span>
+                <X className="w-2.5 h-2.5 shrink-0 opacity-80" />
+              </button>
+            ))}
+            {onClearAllFilters && (
+              <button
+                type="button"
+                data-testid="quick-views-clear-all"
+                onClick={onClearAllFilters}
+                className="ml-auto text-[10px] font-medium text-neutral-400 hover:text-white hover:underline px-1 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+      </div>
         </>
       )}
 

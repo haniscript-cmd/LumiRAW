@@ -1,4 +1,5 @@
-import type { PhotoAsset } from '../types/studio';
+import type { DateFilter, PhotoAsset } from '../types/studio';
+import { matchesDateFilter } from './exifAndRating';
 
 const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -33,6 +34,8 @@ export interface ParsedSmartSearch {
   isMultiToken: boolean;
   /** Extracted lowercase tokens for matching */
   tokens: string[];
+  /** Optional structured date/hour filter parsed from `date:YYYY-MM-DD` / `hour:HH[-HH]` */
+  dateFilter?: DateFilter;
 }
 
 const KNOWN_EXTENSIONS_RE = /\.(nef|nrw|cr2|cr3|crw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|raw|jpe?g|png|webp|heic|tiff?)$/i;
@@ -41,6 +44,49 @@ const ENGLISH_STOPWORDS = new Set([
   'want', 'need', 'send', 'give', 'file', 'files', 'photo', 'photos', 'pic', 'pics',
   'image', 'images', 'select', 'selects', 'edit', 'edits', 'hi', 'hello', 'hey', 'thanks',
 ]);
+const DATE_TOKEN_RE = /\bdate:(\d{4})(?:[-/](\d{1,2})(?:[-/](\d{1,2}))?)?\b/gi;
+const HOUR_TOKEN_RE = /\bhour:(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\b/gi;
+
+/**
+ * Extracts structured `date:YYYY[-MM[-DD]]` and `hour:HH[-HH]` tokens from a search query,
+ * returning the parsed `DateFilter` (if any) and the remaining query string.
+ */
+export function extractDateAndHourSearchTokens(rawQuery: string): {
+  dateFilter: DateFilter | undefined;
+  remainingQuery: string;
+} {
+  let working = normalizeDigitsToAscii(rawQuery || '');
+  const filter: DateFilter = {};
+  let hasAny = false;
+
+  working = working.replace(DATE_TOKEN_RE, (_m, y: string, mo?: string, d?: string) => {
+    filter.year = y;
+    if (mo) {
+      const moNum = Number(mo);
+      if (moNum >= 1 && moNum <= 12) filter.month = String(moNum).padStart(2, '0');
+    }
+    if (d) {
+      const dNum = Number(d);
+      if (dNum >= 1 && dNum <= 31) filter.day = String(dNum).padStart(2, '0');
+    }
+    hasAny = true;
+    return ' ';
+  });
+
+  working = working.replace(HOUR_TOKEN_RE, (_m, h1: string, h2?: string) => {
+    const start = Math.max(0, Math.min(23, Number(h1)));
+    const end = h2 !== undefined ? Math.max(0, Math.min(23, Number(h2))) : start;
+    filter.hourStart = Math.min(start, end);
+    filter.hourEnd = Math.max(start, end);
+    hasAny = true;
+    return ' ';
+  });
+
+  return {
+    dateFilter: hasAny ? filter : undefined,
+    remainingQuery: working.replace(/\s+/g, ' ').trim(),
+  };
+}
 
 /**
  * Determines whether a single cleaned token looks like a filename/frame identifier
@@ -62,12 +108,24 @@ function isLikelyFileOrFrameToken(token: string): boolean {
 /**
  * Parses a search query into either a single-term query (preserving exact standard search)
  * or a smart multi-token OR list extracted from pasted client messages (newlines, commas,
- * Persian commas `،`, spaces, semicolons, mixed Persian/English text).
+ * Persian commas `،`, spaces, semicolons, mixed Persian/English text), plus optional
+ * `date:YYYY-MM-DD` / `hour:HH[-HH]` filter tokens.
  */
 export function parseSmartSearchQuery(rawQuery: string): ParsedSmartSearch {
-  const trimmed = normalizeDigitsToAscii((rawQuery || '').trim());
-  if (!trimmed) {
+  const normalizedFull = normalizeDigitsToAscii((rawQuery || '').trim());
+  if (!normalizedFull) {
     return { raw: '', isMultiToken: false, tokens: [] };
+  }
+
+  const { dateFilter, remainingQuery } = extractDateAndHourSearchTokens(normalizedFull);
+  const trimmed = remainingQuery;
+  if (!trimmed) {
+    return {
+      raw: normalizedFull.toLowerCase(),
+      isMultiToken: false,
+      tokens: [],
+      ...(dateFilter ? { dateFilter } : {}),
+    };
   }
 
   // Split on whitespace, ASCII/Persian commas, semicolons, pipes, parens, brackets, quotes, colons, slashes
@@ -79,9 +137,10 @@ export function parseSmartSearchQuery(rawQuery: string): ParsedSmartSearch {
   // Single token query -> keep exact standard search semantics
   if (rawParts.length <= 1) {
     return {
-      raw: trimmed.toLowerCase(),
+      raw: normalizedFull.toLowerCase(),
       isMultiToken: false,
       tokens: [trimmed.toLowerCase()],
+      ...(dateFilter ? { dateFilter } : {}),
     };
   }
 
@@ -114,18 +173,20 @@ export function parseSmartSearchQuery(rawQuery: string): ParsedSmartSearch {
 
   if (fileTokens.length >= 2) {
     return {
-      raw: trimmed.toLowerCase(),
+      raw: normalizedFull.toLowerCase(),
       isMultiToken: true,
       tokens: fileTokens,
+      ...(dateFilter ? { dateFilter } : {}),
     };
   }
 
   // If exactly 1 filename/frame token was extracted from a noisy pasted sentence (e.g. "سلام 0142 رو می‌خوام")
   if (fileTokens.length === 1) {
     return {
-      raw: trimmed.toLowerCase(),
+      raw: normalizedFull.toLowerCase(),
       isMultiToken: true,
       tokens: fileTokens,
+      ...(dateFilter ? { dateFilter } : {}),
     };
   }
 
@@ -139,29 +200,45 @@ export function parseSmartSearchQuery(rawQuery: string): ParsedSmartSearch {
     }
     if (fileTokens.length > 0) {
       return {
-        raw: trimmed.toLowerCase(),
+        raw: normalizedFull.toLowerCase(),
         isMultiToken: fileTokens.length > 1,
         tokens: fileTokens,
+        ...(dateFilter ? { dateFilter } : {}),
       };
     }
   }
 
   // Fall back to standard single-phrase search (e.g. "Nikon Z8" or "Sara Alavi")
   return {
-    raw: trimmed.toLowerCase(),
+    raw: normalizedFull.toLowerCase(),
     isMultiToken: false,
     tokens: [trimmed.toLowerCase()],
+    ...(dateFilter ? { dateFilter } : {}),
   };
 }
 
 /**
  * Matches a PhotoAsset against a parsed smart search query (filename, basename,
- * paired RAW/JPG filenames, and optionally raw extension).
+ * paired RAW/JPG filenames, optional raw extension, and `date:`/`hour:` tokens).
  */
 export function matchesPhotoSmartSearch(
-  photo: Pick<PhotoAsset, 'displayFilename' | 'basename' | 'nefFilename' | 'jpgFilename' | 'rawExtension'>,
+  photo: Pick<PhotoAsset, 'displayFilename' | 'basename' | 'nefFilename' | 'jpgFilename' | 'rawExtension'> &
+    Partial<Pick<PhotoAsset, 'exifDateTimeOriginal' | 'lastModified'>>,
   parsed: ParsedSmartSearch
 ): boolean {
+  if (parsed.dateFilter) {
+    if (
+      !matchesDateFilter(
+        {
+          exifDateTimeOriginal: photo.exifDateTimeOriginal,
+          lastModified: photo.lastModified ?? 0,
+        },
+        parsed.dateFilter
+      )
+    ) {
+      return false;
+    }
+  }
   if (parsed.tokens.length === 0) return true;
 
   const displayLow = (photo.displayFilename || '').toLowerCase();

@@ -3,13 +3,11 @@ import {
   Ban,
   ChevronLeft,
   ChevronRight,
-  Columns2,
   Loader2,
   Maximize2,
   Minimize2,
   RotateCcw,
   RotateCw,
-  Sliders,
   Star,
   Tag,
   Trash2,
@@ -18,11 +16,6 @@ import { Category, LoupeFitMode, PhotoAsset, ProjectSource } from '../types/stud
 import { getCategoryQuickKey } from '../utils/cullingLogic';
 import { computeDragToZoomScale } from '../utils/exifAndRating';
 import { useHorizontalWheelScroll } from '../utils/useHorizontalWheelScroll';
-import {
-  computeCompareCropAlignmentTransform,
-  formatEditSummaryLabel,
-  isPhotoEdited,
-} from '../utils/xmpSidecar';
 import { buildLumiMediaUrl } from '../utils/nativeBridge';
 import {
   computeCrispImageSizing,
@@ -56,9 +49,6 @@ export interface LoupeContextMenuActions {
   showFilmstrip: boolean;
   canToggleFilmstrip: boolean;
   isFullscreen: boolean;
-  showEdited: boolean;
-  compareMode: boolean;
-  canToggleEdited: boolean;
   onSetZoom: (nextZoom: number) => void;
   onSetFitMode: (mode: LoupeFitMode) => void;
   onZoomIn: () => void;
@@ -66,8 +56,6 @@ export interface LoupeContextMenuActions {
   onResetZoom: () => void;
   onToggleFilmstrip: () => void;
   onToggleFullscreen: () => void;
-  onToggleEdited: () => void;
-  onToggleCompare: () => void;
 }
 
 interface LoupeViewerProps {
@@ -80,11 +68,7 @@ interface LoupeViewerProps {
   activeBank: number;
   filmstripHeight?: number;
   isFullscreen?: boolean;
-  showEdited?: boolean;
-  compareMode?: boolean;
   onToggleFullscreen?: () => void;
-  onToggleShowEdited?: () => void;
-  onToggleCompareMode?: () => void;
   onResizeFilmstrip?: (deltaPx: number) => void;
   onResetFilmstripHeight?: () => void;
   onPrevPhoto: () => void;
@@ -136,11 +120,7 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
     activeBank,
     filmstripHeight = 68,
     isFullscreen = false,
-    showEdited: controlledShowEdited,
-    compareMode: controlledCompareMode,
     onToggleFullscreen,
-    onToggleShowEdited,
-    onToggleCompareMode,
     onResizeFilmstrip,
     onResetFilmstripHeight,
     onPrevPhoto,
@@ -178,12 +158,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
     const [fullResSettledPhotoId, setFullResSettledPhotoId] = useState<string | null>(null);
     const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
     const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
-
-    // Internal fallbacks when uncontrolled
-    const [internalShowEdited, setInternalShowEdited] = useState(false);
-    const [internalCompareMode, setInternalCompareMode] = useState(false);
-    const [compareSplit, setCompareSplit] = useState(50);
-    const [isDraggingCompare, setIsDraggingCompare] = useState(false);
 
     // Fullscreen edge-hover reveal states (zero permanent overlays when idle)
     const [fsRevealLeft, setFsRevealLeft] = useState(false);
@@ -227,28 +201,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
       zoom: number;
       pan: { x: number; y: number };
     } | null>(null);
-
-    const showEdited = controlledShowEdited ?? internalShowEdited;
-    const compareMode = controlledCompareMode ?? internalCompareMode;
-    const photoEdited = isPhotoEdited(photo);
-
-    const handleToggleShowEdited = useCallback(() => {
-      if (!photoEdited) return;
-      if (onToggleShowEdited) {
-        onToggleShowEdited();
-      } else {
-        setInternalShowEdited((v) => !v);
-      }
-    }, [photoEdited, onToggleShowEdited]);
-
-    const handleToggleCompare = useCallback(() => {
-      if (!photoEdited) return;
-      if (onToggleCompareMode) {
-        onToggleCompareMode();
-      } else {
-        setInternalCompareMode((v) => !v);
-      }
-    }, [photoEdited, onToggleCompareMode]);
 
     const handleToggleFullscreen = useCallback(() => {
       onToggleFullscreen?.();
@@ -297,7 +249,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
       setFitMode((prev) => (prev === 'fit' ? prev : 'fit'));
       setPan((prev) => (prev.x === 0 && prev.y === 0 ? prev : { x: 0, y: 0 }));
       setNaturalSize(null);
-      setCompareSplit(50);
       setPreviewError(null);
       setFailedSrcs(new Set());
     }, [photo?.id]);
@@ -667,30 +618,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
       }
     }, [photo?.id, photoIndex, showFilmstrip, isFullscreen, filmstripHeight]);
 
-    // Global drag tracking for compare slider so dragging outside the line stays buttery
-    const updateCompareSplitFromClientX = useCallback((clientX: number) => {
-      const el = viewportRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const pct = ((clientX - rect.left) / rect.width) * 100;
-      setCompareSplit(Math.max(0, Math.min(100, pct)));
-    }, []);
-
-    useEffect(() => {
-      if (!isDraggingCompare) return;
-      const onMove = (e: MouseEvent) => {
-        updateCompareSplitFromClientX(e.clientX);
-      };
-      const onUp = () => setIsDraggingCompare(false);
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
-      return () => {
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
-      };
-    }, [isDraggingCompare, updateCompareSplitFromClientX]);
-
     // Keep latest zoom/pan/dims in refs so native wheel & Hold-Z listeners stay fresh
     const zoomRef = useRef(zoom);
     zoomRef.current = zoom;
@@ -895,28 +822,11 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
 
     const rot = ((photo.rotation || 0) % 360 + 360) % 360;
     const isRot90 = rot === 90 || rot === 270;
-    const activeCompare = compareMode && photoEdited;
-    const activeEdited = showEdited && photoEdited;
-    const editBadgeLabel = formatEditSummaryLabel(photo);
-    const hasRenderedEdit = Boolean(photo.editedPreviewUrl);
-    const cropAlignment = computeCompareCropAlignmentTransform(photo.xmpCrop);
-    const shouldApplyXmpFilter = Boolean(
-      !hasRenderedEdit && photo.xmpCssFilter && photo.xmpCssFilter !== 'none'
-    );
-    const shouldApplyXmpCrop = Boolean(!hasRenderedEdit && photo.xmpCrop?.hasCustomCrop);
 
     const canPan = zoom > 1 || fitMode === 'actual' || fitMode === 'fill';
 
     const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
-      if (activeCompare && (e.target as HTMLElement)?.closest('[data-testid="loupe-compare-handle"]')) {
-        return;
-      }
-      if (!canPan && activeCompare) {
-        updateCompareSplitFromClientX(e.clientX);
-        setIsDraggingCompare(true);
-        return;
-      }
       if (!canPan && fitMode === 'fit' && viewportRef.current) {
         const rect = viewportRef.current.getBoundingClientRect();
         dragZoomRef.current = {
@@ -1046,7 +956,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
     };
 
     const handleDoubleClick = () => {
-      if (activeCompare) return;
       if (suppressNextDoubleClickRef.current) {
         suppressNextDoubleClickRef.current = false;
         return;
@@ -1066,9 +975,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
       showFilmstrip,
       canToggleFilmstrip: allVisiblePhotos.length > 1,
       isFullscreen,
-      showEdited: activeEdited,
-      compareMode: activeCompare,
-      canToggleEdited: photoEdited,
       onSetZoom: (preset: number) => {
         setFitMode('fit');
         setZoom(preset);
@@ -1106,8 +1012,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
       onResetZoom: handleResetZoom,
       onToggleFilmstrip: () => setShowFilmstrip((s) => !s),
       onToggleFullscreen: handleToggleFullscreen,
-      onToggleEdited: handleToggleShowEdited,
-      onToggleCompare: handleToggleCompare,
     };
 
     const canUseFullRes =
@@ -1143,10 +1047,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
       lumiMediaFallbackUrl,
     ].filter((u): u is string => typeof u === 'string' && u.length > 0 && !failedSrcs.has(u));
     const originalSrc = candidateSources[0] || '';
-    const editedSrc =
-      !isHoldingPrevFrame && photo.editedPreviewUrl && !failedSrcs.has(photo.editedPreviewUrl)
-        ? photo.editedPreviewUrl
-        : originalSrc;
 
     const handlePreviewImgError = (badUrl: string) => {
       if (!badUrl) return;
@@ -1395,12 +1295,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
                       ★{item.rating}
                     </span>
                   )}
-                  {isPhotoEdited(item) && (
-                    <span
-                      title="Edited (XMP / rendered edit)"
-                      className="absolute top-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400 pointer-events-none"
-                    />
-                  )}
                   {item.categoryIds.length > 0 && (
                     <div className="absolute bottom-0.5 left-0.5 right-0.5 flex gap-0.5 justify-center">
                       {item.categoryIds.slice(0, 3).map((cid) => (
@@ -1579,13 +1473,13 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
                 onPhotoContextMenu(e, photo, loupeContextActions);
               }
             }}
-            title="Right-click for Zoom, Fit/Fill/1:1, Compare, Editors & Filmstrip"
+            title="Right-click for Zoom, Fit/Fill/1:1, Editors & Filmstrip"
             className="h-9 px-3 border-b border-neutral-800/80 bg-[#141518] flex items-center justify-between gap-3 shrink-0 overflow-hidden"
           >
             <div
               data-testid="loupe-exif-text"
               className="text-[11px] tabular-nums text-neutral-400 truncate min-w-0 flex-1"
-              title={`${photo.exif.camera} · ${photo.exif.focalLength} · ${photo.exif.aperture} · ${photo.exif.shutterSpeed} · ISO ${photo.exif.iso}${rot !== 0 ? ` · ${rot}°` : ''}${editBadgeLabel ? ` · ${editBadgeLabel}` : ''}`}
+              title={`${photo.exif.camera} · ${photo.exif.focalLength} · ${photo.exif.aperture} · ${photo.exif.shutterSpeed} · ISO ${photo.exif.iso}${rot !== 0 ? ` · ${rot}°` : ''}`}
             >
               {photo.exif.camera} · {photo.exif.focalLength} · {photo.exif.aperture} ·{' '}
               {photo.exif.shutterSpeed} · ISO {photo.exif.iso}
@@ -1593,40 +1487,6 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {photoEdited && (
-                <div className="flex items-center gap-1 pr-1.5 mr-0.5 border-r border-neutral-800/80 shrink-0">
-                  <button
-                    type="button"
-                    data-testid="loupe-show-edited-btn"
-                    onClick={handleToggleShowEdited}
-                    onMouseUp={(e) => e.currentTarget.blur()}
-                    title={`Toggle Edited view (${editBadgeLabel}) · Shortcut: \\`}
-                    className={`px-1.5 py-0.5 rounded border text-[10px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      activeEdited && !activeCompare
-                        ? 'bg-white/12 border-white/40 text-white'
-                        : 'bg-[#0F1012] border-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-800'
-                    }`}
-                  >
-                    <Sliders className="w-3 h-3" />
-                    <span>{activeEdited && !activeCompare ? 'Edited' : 'Show Edited'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="loupe-compare-btn"
-                    onClick={handleToggleCompare}
-                    onMouseUp={(e) => e.currentTarget.blur()}
-                    title={`Before / After Compare Slider (${editBadgeLabel}) · Shortcut: Y`}
-                    className={`px-1.5 py-0.5 rounded border text-[10px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      activeCompare
-                        ? 'bg-white/12 border-white/40 text-white'
-                        : 'bg-[#0F1012] border-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-800'
-                    }`}
-                  >
-                    <Columns2 className="w-3 h-3" />
-                    <span>Compare</span>
-                  </button>
-                </div>
-              )}
               {fitBadgeLabel && (
                 <span className="px-1.5 py-0.5 mr-0.5 rounded bg-[#0F1012] border border-neutral-800/80 text-[10px] font-mono tabular-nums text-neutral-200 shrink-0">
                   {fitBadgeLabel}
@@ -1660,7 +1520,7 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
           </div>
         )}
 
-        {/* Interactive Zoom, Pan, Rotation & Compare Canvas Viewport */}
+        {/* Interactive Zoom, Pan & Rotation Canvas Viewport */}
         <div
           ref={viewportRef}
           data-testid="loupe-canvas-viewport"
@@ -1688,164 +1548,46 @@ export const LoupeViewer: React.FC<LoupeViewerProps> = React.memo(
               ? isDragging
                 ? 'cursor-grabbing'
                 : 'cursor-grab'
-              : activeCompare
+              : isDragZooming
                 ? 'cursor-ew-resize'
-                : isDragZooming
-                  ? 'cursor-ew-resize'
-                  : 'cursor-zoom-in'
+                : 'cursor-zoom-in'
           }`}
         >
-          {/* Main Photo Layer (Single or Synchronized Compare) */}
+          {/* Main Photo Layer */}
           {originalSrc ? (
-            activeCompare ? (
-              <div
-                data-testid="loupe-compare-container"
-                className={`absolute ${
-                  isFullscreen || fitMode === 'fill' ? 'inset-0' : 'inset-3'
-                } overflow-hidden`}
-              >
-                {/* AFTER / Edited Layer */}
-                <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-                  <img
-                    src={editedSrc}
-                    alt={`${photo.displayFilename} (Edited)`}
-                    referrerPolicy="no-referrer"
-                    decoding={isCrispZoomActive ? 'sync' : 'async'}
-                    draggable={false}
-                    onLoad={(e) => {
-                      const img = e.currentTarget;
-                      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                        setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
-                        const logKey = `${photo.id}|${img.currentSrc}`;
-                        if (lastLoggedFullResRef.current !== logKey) {
-                          lastLoggedFullResRef.current = logKey;
-                          logInfo(
-                            'preview',
-                            `Loupe decoded ${photo.displayFilename}: ${img.naturalWidth}×${img.naturalHeight}`,
-                            { photoId: photo.id, source: trueFullResState?.source || 'direct' }
-                          );
-                        }
-                      }
-                    }}
-                    style={getImageStyle({
-                      filter: !isHoldingPrevFrame && shouldApplyXmpFilter ? photo.xmpCssFilter : undefined,
-                      cropTransform: !isHoldingPrevFrame && shouldApplyXmpCrop ? cropAlignment.transform : undefined,
-                      rotationOverride: heldCrispFrame?.rotation,
-                    })}
-                    className={imageClassName}
-                  />
-                </div>
-
-                {/* BEFORE / Original Layer (clipped cleanly to compareSplit %) */}
-                <div
-                  className="absolute inset-0 flex items-center justify-center overflow-hidden pointer-events-none"
-                  style={{ clipPath: `inset(0 ${100 - compareSplit}% 0 0)` }}
-                >
-                  <img
-                    src={originalSrc}
-                    alt={`${photo.displayFilename} (Original)`}
-                    referrerPolicy="no-referrer"
-                    decoding={isCrispZoomActive ? 'sync' : 'async'}
-                    draggable={false}
-                    onError={() => handlePreviewImgError(originalSrc)}
-                    style={getImageStyle({
-                      cropTransform: !isHoldingPrevFrame && shouldApplyXmpCrop ? cropAlignment.transform : undefined,
-                      rotationOverride: heldCrispFrame?.rotation,
-                    })}
-                    className={imageClassName}
-                  />
-                </div>
-
-                {/* Draggable Compare Wipe Handle */}
-                <div
-                  role="slider"
-                  tabIndex={0}
-                  aria-label="Before and After compare slider"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(compareSplit)}
-                  data-testid="loupe-compare-handle"
-                  style={{ left: `${compareSplit}%` }}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setIsDraggingCompare(true);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowLeft') {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setCompareSplit((v) => Math.max(0, v - (e.shiftKey ? 10 : 2)));
-                    } else if (e.key === 'ArrowRight') {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setCompareSplit((v) => Math.min(100, v + (e.shiftKey ? 10 : 2)));
+            <div
+              className={`absolute ${
+                isFullscreen || fitMode === 'fill' ? 'inset-0' : 'inset-3'
+              } flex items-center justify-center overflow-hidden`}
+            >
+              <img
+                src={originalSrc}
+                alt={photo.displayFilename}
+                referrerPolicy="no-referrer"
+                decoding={isCrispZoomActive ? 'sync' : 'async'}
+                draggable={false}
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                    setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
+                    const logKey = `${photo.id}|${img.currentSrc}`;
+                    if (lastLoggedFullResRef.current !== logKey) {
+                      lastLoggedFullResRef.current = logKey;
+                      logInfo(
+                        'preview',
+                        `Loupe decoded ${photo.displayFilename}: ${img.naturalWidth}×${img.naturalHeight}`,
+                        { photoId: photo.id, source: trueFullResState?.source || 'direct' }
+                      );
                     }
-                  }}
-                  className="absolute inset-y-0 -translate-x-1/2 w-5 flex items-center justify-center cursor-ew-resize z-20 focus:outline-none group"
-                >
-                  <div className="h-full w-px bg-white/85 shadow-[0_0_6px_rgba(0,0,0,0.9)]" />
-                  <div className="w-7 h-7 rounded-full bg-black/80 border border-white/80 text-white flex items-center justify-center shrink-0 absolute shadow-lg group-hover:scale-105 group-focus:ring-2 group-focus:ring-amber-400 transition-transform">
-                    <ChevronLeft className="w-3 h-3 -mr-0.5" />
-                    <ChevronRight className="w-3 h-3 -ml-0.5" />
-                  </div>
-                </div>
-
-                {/* Subtle Before/After corner tags only while comparing */}
-                {!isFullscreen && (
-                  <>
-                    <div className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded bg-black/70 border border-white/10 text-[10px] font-medium text-neutral-200 pointer-events-none">
-                      Original
-                    </div>
-                    <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-black/70 border border-white/10 text-[10px] font-medium text-amber-300 pointer-events-none">
-                      {hasRenderedEdit ? 'Edited' : `Edited (${editBadgeLabel || 'XMP'})`}
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : (
-              <div
-                className={`absolute ${
-                  isFullscreen || fitMode === 'fill' ? 'inset-0' : 'inset-3'
-                } flex items-center justify-center overflow-hidden`}
-              >
-                <img
-                  src={activeEdited ? editedSrc : originalSrc}
-                  alt={photo.displayFilename}
-                  referrerPolicy="no-referrer"
-                  decoding={isCrispZoomActive ? 'sync' : 'async'}
-                  draggable={false}
-                  onLoad={(e) => {
-                    const img = e.currentTarget;
-                    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                      setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
-                      const logKey = `${photo.id}|${img.currentSrc}`;
-                      if (lastLoggedFullResRef.current !== logKey) {
-                        lastLoggedFullResRef.current = logKey;
-                        logInfo(
-                          'preview',
-                          `Loupe decoded ${photo.displayFilename}: ${img.naturalWidth}×${img.naturalHeight}`,
-                          { photoId: photo.id, source: trueFullResState?.source || 'direct' }
-                        );
-                      }
-                    }
-                  }}
-                  onError={() => handlePreviewImgError(activeEdited ? editedSrc : originalSrc)}
-                  style={getImageStyle({
-                    filter:
-                      !isHoldingPrevFrame && activeEdited && shouldApplyXmpFilter
-                        ? photo.xmpCssFilter
-                        : undefined,
-                    cropTransform:
-                      !isHoldingPrevFrame && activeEdited && shouldApplyXmpCrop
-                        ? cropAlignment.transform
-                        : undefined,
-                    rotationOverride: heldCrispFrame?.rotation,
-                  })}
-                  className={imageClassName}
-                />
-              </div>
-            )
+                  }
+                }}
+                onError={() => handlePreviewImgError(originalSrc)}
+                style={getImageStyle({
+                  rotationOverride: heldCrispFrame?.rotation,
+                })}
+                className={imageClassName}
+              />
+            </div>
           ) : (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
               {previewError || (!isDecodingTrueFullRes && failedSrcs.size > 0) ? (

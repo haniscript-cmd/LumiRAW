@@ -90,7 +90,8 @@ contextBridge.exposeInMainWorld('lumiNative', Object.freeze({
     launch: (payload) => ipcRenderer.invoke('editors:launch', payload),
   }),
   raw: Object.freeze({
-    extractThumb: (filePath) => ipcRenderer.invoke('raw:extractThumb', filePath),
+    extractThumb: (filePath, fileFingerprint) => ipcRenderer.invoke('raw:extractThumb', filePath, fileFingerprint),
+    rebindPreviewCache: (mappings) => ipcRenderer.invoke('raw:rebindPreviewCache', mappings),
     getFullResPreview: (filePath) => ipcRenderer.invoke('raw:getFullResPreview', filePath),
     readRawForDecode: (filePath) => ipcRenderer.invoke('raw:readRawForDecode', filePath),
     convertToJpegDisk: (payload) => ipcRenderer.invoke('raw:convertToJpegDisk', payload),

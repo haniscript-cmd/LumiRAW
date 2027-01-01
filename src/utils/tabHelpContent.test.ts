@@ -105,6 +105,8 @@ describe('tabHelpContent', () => {
     assert.match(catEn, /Virtual Folders/);
     assert.match(catEn, /\+/);
     assert.match(catEn, /Folders/);
+    assert.match(catEn, /Edit In/);
+    assert.doesNotMatch(catEn, /\bEdited\b|Before\/After|Before \/ After/);
 
     const catFa = flattenBullets(TAB_HELP_CONTENT.catalog.fa.sections.flatMap((s) => s.items));
     assert.match(catFa, /پوشه مجازی/);
@@ -115,6 +117,8 @@ describe('tabHelpContent', () => {
     assert.match(catFa, /Resync/);
     assert.match(catFa, /Justified/);
     assert.match(catFa, /Alt \+ Ctrl/);
+    assert.match(catFa, /Edit In/);
+    assert.doesNotMatch(catFa, /\bEdited\b|قبل و بعد|Before\/After/);
 
     const csFa = flattenBullets(TAB_HELP_CONTENT['contact-sheet'].fa.sections.flatMap((s) => s.items));
     assert.match(csFa, /Matrix/);

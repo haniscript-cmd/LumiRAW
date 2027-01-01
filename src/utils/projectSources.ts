@@ -1479,17 +1479,6 @@ export function reconcileResyncedSourcePhotos(
         jpgFile: fresh.jpgFile ?? existing.jpgFile,
         nefHandle: fresh.nefHandle ?? existing.nefHandle,
         jpgHandle: fresh.jpgHandle ?? existing.jpgHandle,
-        hasXmpSidecar: fresh.hasXmpSidecar ?? existing.hasXmpSidecar,
-        xmpModifiedAt: fresh.xmpModifiedAt ?? existing.xmpModifiedAt,
-        xmpFileName: fresh.xmpFileName ?? existing.xmpFileName,
-        xmpCrop: fresh.xmpCrop ?? existing.xmpCrop,
-        xmpAdjustments: fresh.xmpAdjustments ?? existing.xmpAdjustments,
-        xmpCssFilter: fresh.xmpCssFilter ?? existing.xmpCssFilter,
-        editedFileName: fresh.editedFileName ?? existing.editedFileName,
-        editedPreviewUrl: fresh.editedPreviewUrl ?? existing.editedPreviewUrl,
-        editedFile: fresh.editedFile ?? existing.editedFile,
-        hasRenderedEdit: fresh.hasRenderedEdit ?? existing.hasRenderedEdit,
-        isEdited: fresh.isEdited ?? existing.isEdited,
         ...(existing.sourceId === sourceId ? { sourceLabel } : {}),
       });
     } else {
@@ -1547,6 +1536,12 @@ export function reconcileResyncedSourcePhotos(
   };
 }
 
+export interface PreviewCacheRebindMapping {
+  newPath: string;
+  oldPath?: string;
+  fileFingerprint: string;
+}
+
 export interface IncrementalResyncDiffResult {
   nextPhotos: PhotoAsset[];
   newlyAdded: PhotoAsset[];
@@ -1554,6 +1549,7 @@ export interface IncrementalResyncDiffResult {
   removedPhotos: PhotoAsset[];
   excludedByRejection: PhotoAsset[];
   relinkedByFingerprintCount: number;
+  reboundCacheMappings: PreviewCacheRebindMapping[];
   unchangedCount: number;
   preservedCount: number;
   reboundPathCount: number;
@@ -1674,6 +1670,7 @@ export function computeIncrementalResyncDiff(
   const newlyAdded: PhotoAsset[] = [];
   const modifiedPhotos: PhotoAsset[] = [];
   const excludedByRejection: PhotoAsset[] = [];
+  const reboundCacheMappings: PreviewCacheRebindMapping[] = [];
   let unchangedCount = 0;
   let reboundPathCount = 0;
   let relinkedByFingerprintCount = 0;
@@ -1726,7 +1723,20 @@ export function computeIncrementalResyncDiff(
         continue;
       }
 
-      if (!sameBindings) reboundPathCount++;
+      if (!sameBindings) {
+        reboundPathCount++;
+        if (freshFp) {
+          const newP = fresh.nefPath || fresh.filePath || fresh.jpgPath || '';
+          const oldP = existing.nefPath || existing.filePath || existing.jpgPath || '';
+          if (newP) {
+            reboundCacheMappings.push({
+              newPath: newP,
+              ...(oldP ? { oldPath: oldP } : {}),
+              fileFingerprint: freshFp,
+            });
+          }
+        }
+      }
 
       const nextNefPath = fresh.nefPath || existing.nefPath;
       const nextJpgPath = fresh.jpgPath || existing.jpgPath;
@@ -1758,9 +1768,6 @@ export function computeIncrementalResyncDiff(
         format: nextFormat,
         fileSize: fresh.fileSize > 0 ? fresh.fileSize : existing.fileSize,
         lastModified: fresh.lastModified > 0 ? fresh.lastModified : existing.lastModified,
-        hasXmpSidecar: fresh.hasXmpSidecar ?? existing.hasXmpSidecar,
-        xmpModifiedAt: fresh.xmpModifiedAt ?? existing.xmpModifiedAt,
-        xmpFileName: fresh.xmpFileName ?? existing.xmpFileName,
       };
       updatedById.set(existing.id, updated);
 
@@ -1810,6 +1817,7 @@ export function computeIncrementalResyncDiff(
       }
     }
 
+    let carriedPreview: Partial<PhotoAsset> = {};
     if (relocatedMatch && !matchedExistingIds.has(relocatedMatch.id)) {
       const mergedCatIds = Array.from(
         new Set([...carriedCategoryIds, ...relocatedMatch.categoryIds])
@@ -1830,6 +1838,31 @@ export function computeIncrementalResyncDiff(
         carriedRotation = relocatedMatch.rotation;
         didRelink = true;
       }
+      // Preserve cached preview & metadata across folder move/rename so Resync never re-extracts
+      if (relocatedMatch.thumbnailUrl || relocatedMatch.thumbBlob) {
+        carriedPreview = {
+          ...(relocatedMatch.thumbnailUrl ? { thumbnailUrl: relocatedMatch.thumbnailUrl } : {}),
+          ...(relocatedMatch.thumbBlob ? { thumbBlob: relocatedMatch.thumbBlob } : {}),
+          ...(relocatedMatch.fullResUrl ? { fullResUrl: relocatedMatch.fullResUrl } : {}),
+          ...(relocatedMatch.fullBlob ? { fullBlob: relocatedMatch.fullBlob } : {}),
+          ...(typeof relocatedMatch.width === 'number' ? { width: relocatedMatch.width } : {}),
+          ...(typeof relocatedMatch.height === 'number' ? { height: relocatedMatch.height } : {}),
+          ...(typeof relocatedMatch.aspectRatio === 'number' ? { aspectRatio: relocatedMatch.aspectRatio } : {}),
+          ...(typeof relocatedMatch.exifOrientation === 'number' ? { exifOrientation: relocatedMatch.exifOrientation } : {}),
+          ...(relocatedMatch.extractedJpegSize ? { extractedJpegSize: relocatedMatch.extractedJpegSize } : {}),
+          ...(relocatedMatch.exif ? { exif: relocatedMatch.exif } : {}),
+        };
+      }
+      const newP = freshWithFp.nefPath || freshWithFp.filePath || freshWithFp.jpgPath || '';
+      const oldP = relocatedMatch.nefPath || relocatedMatch.filePath || relocatedMatch.jpgPath || '';
+      if (newP && freshFp) {
+        reboundCacheMappings.push({
+          newPath: newP,
+          ...(oldP ? { oldPath: oldP } : {}),
+          fileFingerprint: freshFp,
+        });
+        reboundPathCount++;
+      }
     }
 
     if (didRelink) {
@@ -1845,6 +1878,7 @@ export function computeIncrementalResyncDiff(
     existingIds.add(finalId);
     const added: PhotoAsset = {
       ...freshWithFp,
+      ...carriedPreview,
       id: finalId,
       sourceId,
       sourceLabel,
@@ -1889,6 +1923,7 @@ export function computeIncrementalResyncDiff(
       removedPhotos: [],
       excludedByRejection,
       relinkedByFingerprintCount: 0,
+      reboundCacheMappings: [],
       unchangedCount,
       preservedCount: unchangedCount,
       reboundPathCount: 0,
@@ -1908,6 +1943,7 @@ export function computeIncrementalResyncDiff(
     removedPhotos,
     excludedByRejection,
     relinkedByFingerprintCount,
+    reboundCacheMappings,
     unchangedCount,
     preservedCount: matchedExistingIds.size,
     reboundPathCount,

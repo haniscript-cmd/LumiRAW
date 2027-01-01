@@ -442,22 +442,6 @@ export function generateSampleStudioAssets(count = 36): PhotoAsset[] {
     const preAssignedCats = i < 18 ? [...archetype.defaultCats] : [];
     const isRejected = i === 7 || i === 15;
 
-    // Provide realistic ACR/XMP sidecar edit data on select sample photos so the
-    // Edited Quick View, Show Edited toggle, and Compare slider work immediately in preview.
-    const isSampleEdited = !isRejected && (i === 0 || i === 3 || i === 6 || i === 9 || i === 12 || i === 18);
-    const sampleCrop =
-      i === 0
-        ? { top: 0.08, left: 0.08, bottom: 0.92, right: 0.92, angleDeg: -2.0, hasCrop: true, hasCustomCrop: true }
-        : i === 6
-          ? { top: 0.06, left: 0.1, bottom: 0.94, right: 0.9, angleDeg: 1.5, hasCrop: true, hasCustomCrop: true }
-          : { top: 0, left: 0, bottom: 1, right: 1, angleDeg: 0, hasCrop: false, hasCustomCrop: false };
-    const sampleCssFilter =
-      i === 3
-        ? 'brightness(1.08) contrast(1.22) grayscale(1)'
-        : i === 9
-          ? 'brightness(1.12) contrast(1.15) saturate(1.28) sepia(0.14)'
-          : 'brightness(1.14) contrast(1.18) saturate(1.22)';
-
     assets.push({
       id: `sample_dsc_${frameNum}`,
       basename,
@@ -477,16 +461,6 @@ export function generateSampleStudioAssets(count = 36): PhotoAsset[] {
       extractedJpegSize: 4_820_112,
       isSample: true,
       sampleSeed: i,
-      ...(isSampleEdited
-        ? {
-            hasXmpSidecar: true,
-            xmpFileName: `${basename}.xmp`,
-            xmpModifiedAt: Date.now() - (i + 1) * 60000,
-            xmpCrop: sampleCrop,
-            xmpCssFilter: sampleCssFilter,
-            isEdited: true,
-          }
-        : {}),
       exif: {
         camera: camProfile.camera,
         lens: camProfile.lens,

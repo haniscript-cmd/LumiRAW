@@ -1,4 +1,5 @@
 import {
+  DateFilter,
   ExifFacetFilter,
   ExifFacetKey,
   GridSortBy,
@@ -450,3 +451,198 @@ export function applyCompareTransformDelta(
   });
 }
 
+export interface PhotoDateParts {
+  year: string;
+  month: string;
+  day: string;
+  hour: number;
+  dateKey: string; // YYYY-MM-DD
+}
+
+const EXIF_DATETIME_RE = /^(\d{4})[:-](\d{2})[:-](\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/;
+
+/**
+ * Extracts calendar date (YYYY-MM-DD) and hour (0..23) from EXIF DateTimeOriginal
+ * when available, falling back to the file's `lastModified` timestamp.
+ */
+export function extractPhotoDateParts(
+  photo: Pick<PhotoAsset, 'exifDateTimeOriginal' | 'lastModified'>
+): PhotoDateParts | null {
+  const exifRaw = (photo.exifDateTimeOriginal || '').trim();
+  if (exifRaw) {
+    const m = exifRaw.match(EXIF_DATETIME_RE);
+    if (m) {
+      const year = m[1];
+      const month = m[2];
+      const day = m[3];
+      const yNum = Number(year);
+      const moNum = Number(month);
+      const dNum = Number(day);
+      const hour = m[4] !== undefined ? Math.max(0, Math.min(23, Number(m[4]))) : 0;
+      if (yNum >= 1970 && yNum <= 2100 && moNum >= 1 && moNum <= 12 && dNum >= 1 && dNum <= 31) {
+        return { year, month, day, hour, dateKey: `${year}-${month}-${day}` };
+      }
+    }
+  }
+  const ts = photo.lastModified;
+  if (typeof ts === 'number' && Number.isFinite(ts) && ts > 0) {
+    const d = new Date(ts);
+    const yNum = d.getFullYear();
+    if (Number.isFinite(yNum) && yNum >= 1970 && yNum <= 2100) {
+      const year = String(yNum);
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const hour = d.getHours();
+      return { year, month, day, hour, dateKey: `${year}-${month}-${day}` };
+    }
+  }
+  return null;
+}
+
+export interface DateDayBucket {
+  day: string;
+  dateKey: string;
+  count: number;
+  hours: Record<number, number>;
+}
+
+export interface DateMonthBucket {
+  month: string;
+  count: number;
+  days: DateDayBucket[];
+}
+
+export interface DateYearBucket {
+  year: string;
+  count: number;
+  months: DateMonthBucket[];
+}
+
+export interface DateHierarchyCounts {
+  years: DateYearBucket[];
+  totalWithDate: number;
+}
+
+const MONTH_SHORT_NAMES = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+export function formatMonthShort(month: string): string {
+  const idx = Number(month) - 1;
+  return MONTH_SHORT_NAMES[idx] || month;
+}
+
+/**
+ * Builds nested Year → Month → Day (+ per-day hour histogram) counts in one O(N) pass
+ * over non-rejected photos, omitting any empty years/months/days.
+ */
+export function buildDateHierarchyCounts(photos: PhotoAsset[]): DateHierarchyCounts {
+  const yearMap = new Map<
+    string,
+    {
+      count: number;
+      months: Map<
+        string,
+        {
+          count: number;
+          days: Map<string, { dateKey: string; count: number; hours: Record<number, number> }>;
+        }
+      >;
+    }
+  >();
+
+  let totalWithDate = 0;
+  for (let i = 0; i < photos.length; i++) {
+    const p = photos[i];
+    if (p.rejected) continue;
+    const parts = extractPhotoDateParts(p);
+    if (!parts) continue;
+    totalWithDate++;
+
+    let yEntry = yearMap.get(parts.year);
+    if (!yEntry) {
+      yEntry = { count: 0, months: new Map() };
+      yearMap.set(parts.year, yEntry);
+    }
+    yEntry.count++;
+
+    let mEntry = yEntry.months.get(parts.month);
+    if (!mEntry) {
+      mEntry = { count: 0, days: new Map() };
+      yEntry.months.set(parts.month, mEntry);
+    }
+    mEntry.count++;
+
+    let dEntry = mEntry.days.get(parts.day);
+    if (!dEntry) {
+      dEntry = { dateKey: parts.dateKey, count: 0, hours: {} };
+      mEntry.days.set(parts.day, dEntry);
+    }
+    dEntry.count++;
+    dEntry.hours[parts.hour] = (dEntry.hours[parts.hour] || 0) + 1;
+  }
+
+  const years: DateYearBucket[] = Array.from(yearMap.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([year, yEntry]) => ({
+      year,
+      count: yEntry.count,
+      months: Array.from(yEntry.months.entries())
+        .sort((a, b) => b[0].localeCompare(a[0]))
+        .map(([month, mEntry]) => ({
+          month,
+          count: mEntry.count,
+          days: Array.from(mEntry.days.entries())
+            .sort((a, b) => b[0].localeCompare(a[0]))
+            .map(([day, dEntry]) => ({
+              day,
+              dateKey: dEntry.dateKey,
+              count: dEntry.count,
+              hours: dEntry.hours,
+            })),
+        })),
+    }));
+
+  return { years, totalWithDate };
+}
+
+export function matchesDateFilter(
+  photo: Pick<PhotoAsset, 'exifDateTimeOriginal' | 'lastModified'>,
+  filter: DateFilter | null | undefined
+): boolean {
+  if (!filter || (!filter.year && !filter.month && !filter.day && filter.hourStart === undefined && filter.hourEnd === undefined)) {
+    return true;
+  }
+  const parts = extractPhotoDateParts(photo);
+  if (!parts) return false;
+  if (filter.year && parts.year !== filter.year) return false;
+  if (filter.month && parts.month !== filter.month) return false;
+  if (filter.day && parts.day !== filter.day) return false;
+  if (filter.hourStart !== undefined || filter.hourEnd !== undefined) {
+    const start = filter.hourStart ?? 0;
+    const end = filter.hourEnd ?? 23;
+    if (parts.hour < start || parts.hour > end) return false;
+  }
+  return true;
+}
+
+export function formatDateFilterLabel(filter: DateFilter | null | undefined): string {
+  if (!filter) return '';
+  const parts: string[] = [];
+  if (filter.year) {
+    if (filter.month && filter.day) {
+      parts.push(`${filter.year}-${filter.month}-${filter.day}`);
+    } else if (filter.month) {
+      parts.push(`${formatMonthShort(filter.month)} ${filter.year}`);
+    } else {
+      parts.push(filter.year);
+    }
+  }
+  if (filter.hourStart !== undefined || filter.hourEnd !== undefined) {
+    const s = String(filter.hourStart ?? 0).padStart(2, '0');
+    const e = String(filter.hourEnd ?? 23).padStart(2, '0');
+    parts.push(s === e ? `${s}:00` : `${s}–${e}h`);
+  }
+  return parts.join(' · ');
+}

@@ -192,12 +192,19 @@ export interface ContactSheetCellCrop {
   panY: number;
 }
 
-export type FilterMode = 'all' | 'untagged' | 'tagged' | 'edited' | 'rejected';
+export type FilterMode = 'all' | 'untagged' | 'tagged' | 'rejected';
 export type FormatFilter = 'ALL' | 'RAW' | 'NEF' | 'JPG' | 'RAW+JPG';
 export type FileTypeFilter =
   | { kind: 'all' }
   | { kind: 'jpeg' }
   | { kind: 'raw'; ext?: string };
+export interface DateFilter {
+  year?: string;
+  month?: string;
+  day?: string;
+  hourStart?: number;
+  hourEnd?: number;
+}
 export type ViewMode = 'grid' | 'loupe' | 'split' | 'compare';
 export type LoupeFitMode = 'fit' | 'fill' | 'actual';
 export type GridDisplayMode = 'grid' | 'justified' | 'list';

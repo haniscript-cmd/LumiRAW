@@ -38,7 +38,6 @@ import {
   ScanFace,
   Search,
   Settings,
-  Sliders,
   SlidersHorizontal,
   Square,
   Star,
@@ -55,6 +54,7 @@ import {
   ContactSheetCellCrop,
   ContactSheetSlideOverride,
   CustomThemeDefinition,
+  DateFilter,
   DiscoveredSubfolder,
   ExifFacetFilter,
   FileTypeFilter,
@@ -95,8 +95,6 @@ import {
   toggleCategoryOnPhotos,
 } from './utils/cullingLogic';
 import {
-  isPhotoEdited,
-  parseXmpSidecarText,
   partitionMediaAndSidecars,
 } from './utils/xmpSidecar';
 import {
@@ -321,7 +319,11 @@ import {
   clampGridColumns,
   sortPhotosForGrid,
 } from './utils/workspaceEnhancements';
-import { getGridSortLabel, setRatingOnPhotos } from './utils/exifAndRating';
+import { formatDateFilterLabel, getGridSortLabel, setRatingOnPhotos } from './utils/exifAndRating';
+
+function sanitizeRestoredFilterMode(mode: unknown): FilterMode {
+  return mode === 'untagged' || mode === 'tagged' || mode === 'rejected' ? mode : 'all';
+}
 
 function getInitialCategories(): Category[] {
   if (
@@ -413,8 +415,6 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<string | undefined>(undefined);
   const [loupeFullscreen, setLoupeFullscreen] = useState(false);
-  const [loupeShowEdited, setLoupeShowEdited] = useState(false);
-  const [loupeCompareMode, setLoupeCompareMode] = useState(false);
   const [avatarCropCategoryId, setAvatarCropCategoryId] = useState<string | null>(null);
   const avatarAttemptedRef = useRef<Set<string>>(new Set());
   const avatarInFlightRef = useRef<Set<string>>(new Set());
@@ -781,6 +781,7 @@ export default function App() {
   const [excludedCategoryIds, setExcludedCategoryIds] = useState<string[]>([]);
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>(null);
   const [exifFacetFilter, setExifFacetFilter] = useState<ExifFacetFilter>(null);
+  const [dateFilter, setDateFilter] = useState<DateFilter | null>(null);
   const [formatFilter, setFormatFilter] = useState<FormatFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [thumbnailSize, setThumbnailSize] = useState(220);
@@ -1079,7 +1080,7 @@ export default function App() {
             setContactSheetCrops(targetProj.contactSheetCrops || {});
             setSlideOverrides(targetProj.slideOverrides || {});
             if (targetProj.viewMode) setViewMode(targetProj.viewMode);
-            if (targetProj.filterMode) setFilterMode(targetProj.filterMode);
+            if (targetProj.filterMode) setFilterMode(sanitizeRestoredFilterMode(targetProj.filterMode));
             setSelectedCategoryIds(targetProj.selectedCategoryIds || []);
             setExcludedCategoryIds(targetProj.excludedCategoryIds || []);
             const firstId = targetProj.focusedPhotoId || targetProj.photos[0]?.id || null;
@@ -1118,7 +1119,7 @@ export default function App() {
               setViewMode(restored.viewMode);
             }
             if (restored.filterMode) {
-              setFilterMode(restored.filterMode);
+              setFilterMode(sanitizeRestoredFilterMode(restored.filterMode));
             }
             if (restored.selectedCategoryIds) {
               setSelectedCategoryIds(restored.selectedCategoryIds);
@@ -1448,7 +1449,8 @@ export default function App() {
       searchQuery,
       excludedCategoryIds,
       ratingFilter,
-      exifFacetFilter
+      exifFacetFilter,
+      dateFilter
     );
     const typed =
       fileTypeFilter.kind === 'all'
@@ -1465,6 +1467,7 @@ export default function App() {
     excludedCategoryIds,
     ratingFilter,
     exifFacetFilter,
+    dateFilter,
     categories,
     gridSortBy,
     gridSortDir,
@@ -1507,8 +1510,6 @@ export default function App() {
       chips.push({ id: 'mode-untagged', label: 'Untagged', onRemove: () => setFilterMode('all') });
     } else if (filterMode === 'tagged') {
       chips.push({ id: 'mode-tagged', label: 'Tagged', onRemove: () => setFilterMode('all') });
-    } else if (filterMode === 'edited') {
-      chips.push({ id: 'mode-edited', label: 'Edited', tone: 'amber', onRemove: () => setFilterMode('all') });
     } else if (filterMode === 'rejected') {
       chips.push({ id: 'mode-rejected', label: 'Rejected', tone: 'rose', onRemove: () => setFilterMode('all') });
     }
@@ -1525,6 +1526,14 @@ export default function App() {
         label: exifFacetFilter.value,
         tone: 'sky',
         onRemove: () => setExifFacetFilter(null),
+      });
+    }
+    if (dateFilter && formatDateFilterLabel(dateFilter)) {
+      chips.push({
+        id: 'date-filter',
+        label: formatDateFilterLabel(dateFilter),
+        tone: 'sky',
+        onRemove: () => setDateFilter(null),
       });
     }
     if (fileTypeFilter.kind !== 'all') {
@@ -1581,6 +1590,7 @@ export default function App() {
     filterMode,
     ratingFilter,
     exifFacetFilter,
+    dateFilter,
     fileTypeFilter,
     selectedCategoryIds,
     excludedCategoryIds,
@@ -1786,7 +1796,7 @@ export default function App() {
         setContactSheetCrops(target.contactSheetCrops || {});
         setSlideOverrides(target.slideOverrides || {});
         setViewMode(target.viewMode || 'split');
-        setFilterMode(target.filterMode || 'all');
+        setFilterMode(sanitizeRestoredFilterMode(target.filterMode));
         setSelectedCategoryIds(target.selectedCategoryIds || []);
         setExcludedCategoryIds(target.excludedCategoryIds || []);
         const focusId = target.focusedPhotoId || ensured.photos[0]?.id || null;
@@ -2245,7 +2255,7 @@ export default function App() {
           setPhotos(ensured.photos);
           setContactSheetCrops(nextActive.contactSheetCrops || {});
           setSlideOverrides(nextActive.slideOverrides || {});
-          setFilterMode(nextActive.filterMode || 'all');
+          setFilterMode(sanitizeRestoredFilterMode(nextActive.filterMode));
           setSelectedCategoryIds(nextActive.selectedCategoryIds || []);
           setExcludedCategoryIds(nextActive.excludedCategoryIds || []);
           const focusId = nextActive.focusedPhotoId || ensured.photos[0]?.id || null;
@@ -3855,29 +3865,6 @@ export default function App() {
           }
           return;
         }
-        // Toggle Show Edited (Before / After) when photo has sidecar/rendered edit: \
-        // (In Compare mode, \ is reserved for A/B Flip blink-comparison.)
-        if (e.key === '\\' && !e.shiftKey) {
-          if (viewModeRef.current === 'compare') return;
-          e.preventDefault();
-          if (focusedPhoto && isPhotoEdited(focusedPhoto)) {
-            setLoupeShowEdited((v) => !v);
-            setLoupeCompareMode(false);
-          } else {
-            notifyStatus('No .xmp sidecar or rendered edit on this photo.');
-          }
-          return;
-        }
-        // Toggle Before / After Compare slider: Y
-        if (letter === 'Y' && !e.shiftKey) {
-          e.preventDefault();
-          if (focusedPhoto && isPhotoEdited(focusedPhoto)) {
-            setLoupeCompareMode((v) => !v);
-          } else {
-            notifyStatus('No .xmp sidecar or rendered edit to compare on this photo.');
-          }
-          return;
-        }
         // Toggle Auto-Advance: F
         if (letter === 'F') {
           e.preventDefault();
@@ -4285,7 +4272,7 @@ export default function App() {
                 if (signal.aborted || isRunStale()) return;
                 const extLabel = (asset.rawExtension || diskPath.split('.').pop() || 'RAW').toUpperCase();
                 try {
-                  const res = await native.raw!.extractThumb(diskPath);
+                  const res = await native.raw!.extractThumb(diskPath, asset.fileFingerprint);
                   if (signal.aborted || isRunStale()) return;
                   if (res.ok && res.jpegBytes && res.jpegBytes.byteLength > 0) {
                     const srcTag = res.source || 'ifd-offset';
@@ -4681,9 +4668,8 @@ export default function App() {
         sourceDiskPath?: string;
       }
     ) => {
-      // Partition incoming files so .xmp sidecars & companion rendered edits (e.g. DSC_1234-Edit.jpg)
-      // attach to their parent photo instead of creating duplicate catalog entries.
-      const { mediaEntries, xmpByStem, renderedEditByStem } = partitionMediaAndSidecars(entries);
+      // Partition incoming files so .xmp sidecars & companion rendered edits do not create duplicate entries.
+      const { mediaEntries } = partitionMediaAndSidecars(entries);
       const pairedAssets = pairFilesIntoAssets(mediaEntries);
       if (pairedAssets.length === 0) {
         notifyStatus('No supported RAW or .JPG files found in the selected source.');
@@ -4694,40 +4680,18 @@ export default function App() {
         ? normalizeDiskPath(options.sourceDiskPath)
         : '';
 
-      // Synchronously attach companion flags, relativePath & rendered edit preview URLs
+      // Attach relativePath synchronously for project folder scoping & path rehydration
       const sidecarEnrichedAssets: PhotoAsset[] = pairedAssets.map((asset) => {
-        const stem = asset.basename.toLowerCase();
-        const xmpEntry = xmpByStem.get(stem);
-        const renderedEntry = renderedEditByStem.get(stem);
         const relPath =
           asset.relativePath ||
           (normalizedSrcDiskRoot && asset.filePath
             ? computeRelativePathFromRoot(normalizedSrcDiskRoot, asset.filePath)
             : '') ||
           asset.displayFilename;
-        if (!xmpEntry && !renderedEntry && relPath === asset.relativePath) return asset;
-        const editedPreviewUrl = renderedEntry?.file
-          ? URL.createObjectURL(renderedEntry.file)
-          : undefined;
+        if (relPath === asset.relativePath) return asset;
         return {
           ...asset,
           ...(relPath ? { relativePath: relPath } : {}),
-          ...(xmpEntry
-            ? {
-                hasXmpSidecar: true,
-                xmpFileName: xmpEntry.name,
-                xmpModifiedAt: xmpEntry.lastModified,
-              }
-            : {}),
-          ...(renderedEntry
-            ? {
-                hasRenderedEdit: true,
-                editedFileName: renderedEntry.name,
-                editedFile: renderedEntry.file,
-                editedPreviewUrl,
-              }
-            : {}),
-          ...(xmpEntry || renderedEntry ? { isEdited: true } : {}),
         };
       });
 
@@ -4756,48 +4720,6 @@ export default function App() {
       const hydratedAssets = savedSession
         ? applySessionToAssets(sidecarEnrichedAssets, savedSession)
         : sidecarEnrichedAssets;
-
-      // Asynchronously parse .xmp XML payloads so crop/rotation/filter metadata lands without blocking import
-      if (xmpByStem.size > 0) {
-        const parseTargets = Array.from(xmpByStem.entries()).filter(
-          ([, entry]) => Boolean(entry.file)
-        );
-        if (parseTargets.length > 0) {
-          void Promise.all(
-            parseTargets.map(async ([stem, entry]) => {
-              try {
-                if (!entry.file) return null;
-                const xml = await entry.file.text();
-                return { stem, parsed: parseXmpSidecarText(xml), entry };
-              } catch {
-                return null;
-              }
-            })
-          ).then((results) => {
-            const byStem = new Map<string, { parsed: ReturnType<typeof parseXmpSidecarText>; entry: RawFileEntry }>();
-            for (const r of results) {
-              if (r) byStem.set(r.stem, { parsed: r.parsed, entry: r.entry });
-            }
-            if (byStem.size === 0) return;
-            setPhotos((prev) =>
-              prev.map((p) => {
-                const match = byStem.get(p.basename.toLowerCase());
-                if (!match) return p;
-                return {
-                  ...p,
-                  hasXmpSidecar: true,
-                  xmpFileName: match.entry.name,
-                  xmpModifiedAt: match.entry.lastModified,
-                  xmpCrop: match.parsed.crop,
-                  xmpAdjustments: match.parsed.adjustments,
-                  xmpCssFilter: match.parsed.cssFilter,
-                  isEdited: Boolean(p.hasRenderedEdit || match.parsed.hasAnyEdit || true),
-                };
-              })
-            );
-          });
-        }
-      }
 
       let assetsToExtract: PhotoAsset[] = [];
 
@@ -4850,6 +4772,18 @@ export default function App() {
         );
         const hierarchy = normalizeSourceHierarchyFromPaths(updatedSourcesDraft, diff.nextPhotos);
 
+        // Rebind persistent preview cache entries for moved/relocated files matched by fingerprint
+        if (diff.reboundCacheMappings.length > 0) {
+          const native = getLumiNative();
+          if (native?.raw?.rebindPreviewCache) {
+            void native.raw.rebindPreviewCache(diff.reboundCacheMappings).catch(() => {});
+          }
+          logInfo(
+            'import',
+            `Resync rebound ${diff.reboundCacheMappings.length} persistent preview cache mapping(s) in "${label}"`
+          );
+        }
+
         // Determine truly missing/dead thumbnails inside the resynced tree (single dedup pass)
         const liveUrls = liveObjectUrlsSetRef.current;
         const missingThumbPhotos: PhotoAsset[] = [];
@@ -4859,7 +4793,15 @@ export default function App() {
           queuedIdSet.add(p.id);
           missingThumbPhotos.push(p);
         };
-        for (const p of diff.newlyAdded) pushUniqueExtract(p);
+        const hasLiveThumb = (p: PhotoAsset) => {
+          const thumb = p.thumbnailUrl || '';
+          if (!thumb) return false;
+          if (thumb.startsWith('blob:') && !liveUrls.has(thumb)) return false;
+          return true;
+        };
+        for (const p of diff.newlyAdded) {
+          if (!hasLiveThumb(p)) pushUniqueExtract(p);
+        }
         for (const p of diff.modifiedPhotos) pushUniqueExtract(p);
         const normRootPrefix = normalizedSrcDiskRoot
           ? `${normalizeCanonicalDiskPath(normalizedSrcDiskRoot).replace(/\/+$/, '')}/`
@@ -6205,6 +6147,7 @@ export default function App() {
     setExcludedCategoryIds([]);
     setRatingFilter(null);
     setExifFacetFilter(null);
+    setDateFilter(null);
     setFileTypeFilter({ kind: 'all' });
     setFormatFilter('ALL');
     setSearchQuery('');
@@ -7180,15 +7123,6 @@ export default function App() {
     );
   }, [photos, categories, contactSheetCrops, slideOverrides, activeProjectId]);
 
-  const handleToggleLoupeShowEdited = useCallback(() => {
-    setLoupeShowEdited((v) => !v);
-    setLoupeCompareMode(false);
-  }, []);
-
-  const handleToggleLoupeCompare = useCallback(() => {
-    setLoupeCompareMode((v) => !v);
-  }, []);
-
   const handleLaunchInExternalEditor = useCallback(
     async (
       editorId: ExternalEditorId,
@@ -7588,26 +7522,6 @@ export default function App() {
                       );
                     },
                   })),
-              },
-            ]
-          : []),
-        ...(loupeActions && loupeActions.canToggleEdited
-          ? [
-              {
-                id: 'toggle-edited',
-                label: 'Toggle Edited',
-                shortcut: '\\',
-                checked: loupeActions.showEdited,
-                icon: <Sliders className="w-3.5 h-3.5 text-neutral-300" />,
-                onSelect: () => loupeActions.onToggleEdited(),
-              },
-              {
-                id: 'compare-edited',
-                label: 'Compare Edited',
-                shortcut: 'Y',
-                checked: loupeActions.compareMode,
-                icon: <Columns2 className="w-3.5 h-3.5 text-neutral-300" />,
-                onSelect: () => loupeActions.onToggleCompare(),
               },
             ]
           : []),
@@ -9411,6 +9325,8 @@ export default function App() {
             onChangeRatingFilter={setRatingFilter}
             exifFacetFilter={exifFacetFilter}
             onChangeExifFacetFilter={setExifFacetFilter}
+            dateFilter={dateFilter}
+            onChangeDateFilter={setDateFilter}
             fileTypeFilter={fileTypeFilter}
             onChangeFileTypeFilter={setFileTypeFilter}
             onClearAllFilters={handleClearAllFilters}
@@ -9607,11 +9523,7 @@ export default function App() {
                   activeBank={activeBank}
                   filmstripHeight={panelSizes.filmstripHeight}
                   isFullscreen={loupeFullscreen}
-                  showEdited={loupeShowEdited}
-                  compareMode={loupeCompareMode}
                   onToggleFullscreen={handleToggleLoupeFullscreen}
-                  onToggleShowEdited={handleToggleLoupeShowEdited}
-                  onToggleCompareMode={handleToggleLoupeCompare}
                   onResizeFilmstrip={handleResizeFilmstrip}
                   onResetFilmstripHeight={handleResetFilmstripHeight}
                   onPrevPhoto={handleNavigatePrev}

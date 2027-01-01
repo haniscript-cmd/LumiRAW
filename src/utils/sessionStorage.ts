@@ -344,12 +344,6 @@ function serializePhotosForStorage(photos: PhotoAsset[]) {
     ...(typeof p.width === 'number' ? { width: p.width } : {}),
     ...(typeof p.height === 'number' ? { height: p.height } : {}),
     ...(typeof p.aspectRatio === 'number' ? { aspectRatio: p.aspectRatio } : {}),
-    ...(p.hasXmpSidecar ? { hasXmpSidecar: p.hasXmpSidecar } : {}),
-    ...(p.xmpFileName ? { xmpFileName: p.xmpFileName } : {}),
-    ...(typeof p.xmpModifiedAt === 'number' ? { xmpModifiedAt: p.xmpModifiedAt } : {}),
-    ...(p.editedFileName ? { editedFileName: p.editedFileName } : {}),
-    ...(p.hasRenderedEdit ? { hasRenderedEdit: p.hasRenderedEdit } : {}),
-    ...(p.isEdited ? { isEdited: p.isEdited } : {}),
     ...(p.fileFingerprint ? { fileFingerprint: p.fileFingerprint } : {}),
     ...(p.exifDateTimeOriginal ? { exifDateTimeOriginal: p.exifDateTimeOriginal } : {}),
     fileSize: p.fileSize,
@@ -712,6 +706,7 @@ export async function loadFullStudioSessionFromIndexedDB(): Promise<FullPersiste
                     ? proj.tagBindings
                     : undefined,
                 slideOverrides: proj.slideOverrides || {},
+                filterMode: proj.filterMode === 'edited' ? 'all' : proj.filterMode,
                 photos: deduped.photos,
               };
             })
@@ -740,7 +735,7 @@ export async function loadFullStudioSessionFromIndexedDB(): Promise<FullPersiste
           contactSheetCrops: data.contactSheetCrops || {},
           slideOverrides: data.slideOverrides || {},
           viewMode: data.viewMode || 'split',
-          filterMode: data.filterMode || 'all',
+          filterMode: data.filterMode === 'edited' || !data.filterMode ? 'all' : data.filterMode,
           selectedCategoryIds: Array.isArray(data.selectedCategoryIds)
             ? data.selectedCategoryIds
             : [],

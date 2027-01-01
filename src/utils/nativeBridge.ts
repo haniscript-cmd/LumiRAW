@@ -177,7 +177,10 @@ export interface LumiNativeBridge {
   };
   editors: LumiNativeEditorsApi;
   raw?: {
-    extractThumb: (filePath: string) => Promise<LumiNativeRawThumbResult>;
+    extractThumb: (filePath: string, fileFingerprint?: string) => Promise<LumiNativeRawThumbResult>;
+    rebindPreviewCache?: (
+      mappings: Array<{ newPath: string; oldPath?: string; fileFingerprint: string }>
+    ) => Promise<{ ok: boolean; reboundCount: number; error?: string }>;
     getFullResPreview?: (filePath: string) => Promise<LumiNativeRawThumbResult>;
     readRawForDecode?: (filePath: string) => Promise<{
       ok: boolean;
@@ -348,7 +351,10 @@ export function buildLumiMediaUrl(diskPath: string | undefined | null): string {
 
 const LOCAL_RAW_EXT_RE = /\.(nef|nrw|cr2|cr3|crw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|raw)$/i;
 
-export function buildLumiThumbUrl(diskPath: string | undefined | null): string {
+export function buildLumiThumbUrl(
+  diskPath: string | undefined | null,
+  fileFingerprint?: string | null
+): string {
   if (!diskPath || typeof diskPath !== 'string') return '';
   const trimmed = diskPath.trim();
   if (!trimmed || !isElectronEnvironment()) return '';
@@ -356,7 +362,10 @@ export function buildLumiThumbUrl(diskPath: string | undefined | null): string {
     return `lumi-media://local/media?path=${encodeURIComponent(trimmed)}`;
   }
   if (LOCAL_RAW_EXT_RE.test(trimmed)) {
-    return `lumi-media://local/thumb?path=${encodeURIComponent(trimmed)}`;
+    const fp = typeof fileFingerprint === 'string' ? fileFingerprint.trim() : '';
+    return fp
+      ? `lumi-media://local/thumb?path=${encodeURIComponent(trimmed)}&fp=${encodeURIComponent(fp)}`
+      : `lumi-media://local/thumb?path=${encodeURIComponent(trimmed)}`;
   }
   return '';
 }

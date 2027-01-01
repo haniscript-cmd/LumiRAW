@@ -18,6 +18,7 @@ import {
   orientationTagToDegrees,
   readJpegExifOrientationTag,
 } from './imageBaking';
+import { logWarn } from './debugLogger';
 import {
   buildLumiFullResUrl,
   getLumiNative,
@@ -779,47 +780,78 @@ async function decodePhotoAtTargetResolution(
         const isAlreadyBakedBlobUrl =
           exportUrl.startsWith('blob:') && exportUrl !== photo.thumbnailUrl;
         isBakedThumb = fetchedFull.bakedUpright || isAlreadyBakedBlobUrl;
+      } else {
+        logWarn(
+          'preview',
+          `Contact Sheet full-res URL fetch failed for ${photo.displayFilename}`,
+          exportUrl.slice(0, 140)
+        );
       }
     }
     // Fallback for Electron compiled builds if lumi-media://local/fullres failed or was empty:
-    // ask the main process directly via IPC before ever falling back to a small 420px thumbnail.
+    // try BOTH JPG and RAW disk paths directly via IPC before ever falling back to a 420px thumbnail.
     if (!blob) {
       const native = getLumiNative();
-      const diskPath = resolvePhotoDiskPath(photo, 'jpg') || resolvePhotoDiskPath(photo, 'any');
-      if (native && diskPath) {
-        const lower = diskPath.toLowerCase();
-        const isStandardImg =
-          lower.endsWith('.jpg') ||
-          lower.endsWith('.jpeg') ||
-          lower.endsWith('.png') ||
-          lower.endsWith('.webp');
-        if (isStandardImg && native.fs?.readFile) {
-          try {
-            const ab = await native.fs.readFile(diskPath);
-            if (ab && ab.byteLength > 0) {
-              blob = new Blob([ab], {
-                type: lower.endsWith('.png')
-                  ? 'image/png'
-                  : lower.endsWith('.webp')
-                  ? 'image/webp'
-                  : 'image/jpeg',
-              });
-              isBakedThumb = false;
+      if (native) {
+        const candidatePaths = Array.from(
+          new Set(
+            [
+              resolvePhotoDiskPath(photo, 'jpg'),
+              resolvePhotoDiskPath(photo, 'raw'),
+              resolvePhotoDiskPath(photo, 'any'),
+            ].filter((p): p is string => Boolean(p))
+          )
+        );
+        for (const diskPath of candidatePaths) {
+          const lower = diskPath.toLowerCase();
+          const isStandardImg =
+            lower.endsWith('.jpg') ||
+            lower.endsWith('.jpeg') ||
+            lower.endsWith('.png') ||
+            lower.endsWith('.webp');
+          if (isStandardImg && native.fs?.readFile) {
+            try {
+              const ab = await native.fs.readFile(diskPath);
+              if (ab && ab.byteLength > 0) {
+                blob = new Blob([ab], {
+                  type: lower.endsWith('.png')
+                    ? 'image/png'
+                    : lower.endsWith('.webp')
+                    ? 'image/webp'
+                    : 'image/jpeg',
+                });
+                isBakedThumb = false;
+                break;
+              }
+            } catch (err) {
+              logWarn(
+                'preview',
+                `Contact Sheet fs.readFile full-res failed for ${photo.displayFilename}`,
+                err instanceof Error ? err.message : String(err)
+              );
             }
-          } catch {
-            // Fall through to thumbnail fallback
-          }
-        } else if (native.raw?.getFullResPreview) {
-          try {
-            const res = await native.raw.getFullResPreview(diskPath);
-            if (res?.ok && res.jpegBytes && res.jpegBytes.byteLength > 0) {
-              const bytesCopy = new Uint8Array(res.jpegBytes.byteLength);
-              bytesCopy.set(res.jpegBytes);
-              blob = new Blob([bytesCopy], { type: 'image/jpeg' });
-              isBakedThumb = Number(res.orientation) === 1;
+          } else if (native.raw?.getFullResPreview) {
+            try {
+              const res = await native.raw.getFullResPreview(diskPath);
+              if (res?.ok && res.jpegBytes && res.jpegBytes.byteLength > 0) {
+                const bytesCopy = new Uint8Array(res.jpegBytes.byteLength);
+                bytesCopy.set(res.jpegBytes);
+                blob = new Blob([bytesCopy], { type: res.mimeType || 'image/jpeg' });
+                isBakedThumb = Boolean(res.bakedUpright);
+                break;
+              }
+              logWarn(
+                'preview',
+                `Contact Sheet raw:getFullResPreview returned empty for ${photo.displayFilename}`,
+                res?.error || `source=${res?.source || 'none'}`
+              );
+            } catch (err) {
+              logWarn(
+                'preview',
+                `Contact Sheet raw:getFullResPreview failed for ${photo.displayFilename}`,
+                err instanceof Error ? err.message : String(err)
+              );
             }
-          } catch {
-            // Fall through to thumbnail fallback
           }
         }
       }
@@ -827,6 +859,13 @@ async function decodePhotoAtTargetResolution(
   }
 
   if (!blob && photo.thumbBlob) {
+    if (!preferThumbnail && !photo.isSample) {
+      logWarn(
+        'preview',
+        `Contact Sheet fell back to low-res thumbnail for ${photo.displayFilename}`,
+        `targetMaxDim=${maxDim}`
+      );
+    }
     blob = photo.thumbBlob;
     isBakedThumb = true;
   }

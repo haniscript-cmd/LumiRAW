@@ -33,51 +33,184 @@ async function ensurePreviewCacheDir() {
   return dir;
 }
 
+let previewCacheIndexLoaded = false;
+const previewCacheIndex = new Map(); // canonicalPath -> cacheHash
+let previewCacheIndexSaveTimer = null;
+
+function normalizePreviewCacheCanonicalPath(p) {
+  if (!p || typeof p !== 'string') return '';
+  return p.trim().replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
+}
+
+function getPreviewCacheIndexPath() {
+  return path.join(getPreviewCacheDir(), 'index.json');
+}
+
+async function ensurePreviewCacheIndexLoaded() {
+  if (previewCacheIndexLoaded) return;
+  previewCacheIndexLoaded = true;
+  try {
+    const raw = await fs.promises.readFile(getPreviewCacheIndexPath(), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof v === 'string' && v.length > 0) {
+          previewCacheIndex.set(k, v);
+        }
+      }
+    }
+  } catch {
+    // Index file doesn't exist yet or is empty
+  }
+}
+
+function schedulePreviewCacheIndexSave() {
+  if (previewCacheIndexSaveTimer) return;
+  previewCacheIndexSaveTimer = setTimeout(() => {
+    previewCacheIndexSaveTimer = null;
+    void (async () => {
+      try {
+        await ensurePreviewCacheDir();
+        const obj = Object.create(null);
+        for (const [k, v] of previewCacheIndex.entries()) obj[k] = v;
+        const tmp = `${getPreviewCacheIndexPath()}.${process.pid}.${Date.now()}.tmp`;
+        await fs.promises.writeFile(tmp, JSON.stringify(obj), 'utf8');
+        await fs.promises.rename(tmp, getPreviewCacheIndexPath());
+      } catch {
+        // Non-fatal index persistence failure
+      }
+    })();
+  }, 350);
+}
+
+function hashPreviewCacheKey(key) {
+  return crypto.createHash('sha1').update(key).digest('hex');
+}
+
+function buildPreviewCacheHashForFingerprint(fileFingerprint) {
+  const norm = typeof fileFingerprint === 'string' ? fileFingerprint.trim().toLowerCase() : '';
+  if (!norm) return '';
+  return hashPreviewCacheKey(`fp:${norm}`);
+}
+
 function buildPreviewCacheFilePath(resolvedPath, size, mtimeMs) {
   const key = `${resolvedPath}|${size}|${Math.floor(mtimeMs)}`;
-  const hash = crypto.createHash('sha1').update(key).digest('hex');
+  return path.join(getPreviewCacheDir(), `${hashPreviewCacheKey(key)}.lprev`);
+}
+
+function buildPreviewCacheFilePathFromHash(hash) {
   return path.join(getPreviewCacheDir(), `${hash}.lprev`);
 }
 
-async function readPreviewFromDiskCache(resolvedPath) {
+async function readPreviewCacheFile(cacheFile, fileSize, matchedKey) {
+  const raw = await fs.promises.readFile(cacheFile);
+  if (raw.byteLength < 8) return null;
+  const headerLen = raw.readUInt32LE(0);
+  if (headerLen <= 0 || headerLen > 65536 || 4 + headerLen >= raw.byteLength) return null;
+  const meta = JSON.parse(raw.subarray(4, 4 + headerLen).toString('utf8'));
+  const jpegBuffer = raw.subarray(4 + headerLen);
+  if (jpegBuffer.byteLength === 0) return null;
+  return {
+    ok: true,
+    jpegBuffer,
+    width: meta.width || 0,
+    height: meta.height || 0,
+    orientation: meta.orientation || 1,
+    orientationDegrees: meta.orientationDegrees || 0,
+    embeddedHasExifOrientation: Boolean(meta.embeddedHasExifOrientation),
+    fileSize: fileSize || meta.fileSize || 0,
+    source: meta.source ? `${meta.source}:disk-cache` : 'disk-cache',
+    format: meta.format || '',
+    exif: meta.exif || {},
+    fromDiskCache: true,
+    cacheKeyType: matchedKey,
+  };
+}
+
+async function readPreviewFromDiskCache(resolvedPath, fileFingerprint) {
   try {
-    const stat = await fs.promises.stat(resolvedPath);
-    if (!stat.isFile()) return null;
-    const cacheFile = buildPreviewCacheFilePath(resolvedPath, stat.size, stat.mtimeMs);
-    const raw = await fs.promises.readFile(cacheFile);
-    if (raw.byteLength < 8) return null;
-    const headerLen = raw.readUInt32LE(0);
-    if (headerLen <= 0 || headerLen > 65536 || 4 + headerLen >= raw.byteLength) return null;
-    const meta = JSON.parse(raw.subarray(4, 4 + headerLen).toString('utf8'));
-    const jpegBuffer = raw.subarray(4 + headerLen);
-    if (jpegBuffer.byteLength === 0) return null;
-    return {
-      ok: true,
-      jpegBuffer,
-      width: meta.width || 0,
-      height: meta.height || 0,
-      orientation: meta.orientation || 1,
-      orientationDegrees: meta.orientationDegrees || 0,
-      embeddedHasExifOrientation: Boolean(meta.embeddedHasExifOrientation),
-      fileSize: stat.size,
-      source: meta.source ? `${meta.source}:disk-cache` : 'disk-cache',
-      format: meta.format || '',
-      exif: meta.exif || {},
-      fromDiskCache: true,
-    };
+    await ensurePreviewCacheIndexLoaded();
+    let fileSize = 0;
+    let mtimeMs = 0;
+    try {
+      const stat = await fs.promises.stat(resolvedPath);
+      if (!stat.isFile()) return null;
+      fileSize = stat.size;
+      mtimeMs = stat.mtimeMs;
+    } catch {
+      return null;
+    }
+
+    const canon = normalizePreviewCacheCanonicalPath(resolvedPath);
+    const fpHash = buildPreviewCacheHashForFingerprint(fileFingerprint);
+
+    // 1. Primary path-independent lookup by fileFingerprint
+    if (fpHash) {
+      try {
+        const hit = await readPreviewCacheFile(
+          buildPreviewCacheFilePathFromHash(fpHash),
+          fileSize,
+          'fingerprint'
+        );
+        if (hit) {
+          if (canon && previewCacheIndex.get(canon) !== fpHash) {
+            previewCacheIndex.set(canon, fpHash);
+            schedulePreviewCacheIndexSave();
+          }
+          return hit;
+        }
+      } catch {
+        // Continue to index/path fallback
+      }
+    }
+
+    // 2. Canonical-path index lookup (catches rebound moved files even without ?fp=)
+    const indexedHash = canon ? previewCacheIndex.get(canon) : '';
+    if (indexedHash && indexedHash !== fpHash) {
+      try {
+        const hit = await readPreviewCacheFile(
+          buildPreviewCacheFilePathFromHash(indexedHash),
+          fileSize,
+          'index'
+        );
+        if (hit) return hit;
+      } catch {
+        // Continue to legacy path fallback
+      }
+    }
+
+    // 3. Legacy canonical-path + size + mtime fallback
+    try {
+      const legacyFile = buildPreviewCacheFilePath(resolvedPath, fileSize, mtimeMs);
+      const hit = await readPreviewCacheFile(legacyFile, fileSize, 'path');
+      if (hit && canon) {
+        const legacyHash = hashPreviewCacheKey(`${resolvedPath}|${fileSize}|${Math.floor(mtimeMs)}`);
+        if (!previewCacheIndex.has(canon)) {
+          previewCacheIndex.set(canon, legacyHash);
+          schedulePreviewCacheIndexSave();
+        }
+      }
+      return hit;
+    } catch {
+      return null;
+    }
   } catch {
     return null;
   }
 }
 
-function writePreviewToDiskCacheAsync(resolvedPath, res) {
+function writePreviewToDiskCacheAsync(resolvedPath, res, fileFingerprint) {
   if (!res || !res.ok || !res.jpegBuffer || res.jpegBuffer.byteLength === 0) return;
   void (async () => {
     try {
+      await ensurePreviewCacheIndexLoaded();
       const stat = await fs.promises.stat(resolvedPath);
       if (!stat.isFile()) return;
       await ensurePreviewCacheDir();
-      const cacheFile = buildPreviewCacheFilePath(resolvedPath, stat.size, stat.mtimeMs);
+      const fpHash = buildPreviewCacheHashForFingerprint(fileFingerprint);
+      const cacheHash =
+        fpHash || hashPreviewCacheKey(`${resolvedPath}|${stat.size}|${Math.floor(stat.mtimeMs)}`);
+      const cacheFile = buildPreviewCacheFilePathFromHash(cacheHash);
       const metaJson = Buffer.from(
         JSON.stringify({
           width: res.width || 0,
@@ -88,6 +221,8 @@ function writePreviewToDiskCacheAsync(resolvedPath, res) {
           source: res.source || 'ifd-offset',
           format: res.format || '',
           exif: res.exif || {},
+          fileSize: stat.size,
+          ...(fileFingerprint ? { fileFingerprint: String(fileFingerprint).trim().toLowerCase() } : {}),
         }),
         'utf8'
       );
@@ -97,6 +232,11 @@ function writePreviewToDiskCacheAsync(resolvedPath, res) {
       const tmpFile = `${cacheFile}.${process.pid}.${Date.now()}.tmp`;
       await fs.promises.writeFile(tmpFile, payload);
       await fs.promises.rename(tmpFile, cacheFile);
+      const canon = normalizePreviewCacheCanonicalPath(resolvedPath);
+      if (canon) {
+        previewCacheIndex.set(canon, cacheHash);
+        schedulePreviewCacheIndexSave();
+      }
     } catch {
       // Non-fatal cache write failure
     }
@@ -171,6 +311,11 @@ async function clearPreviewDiskCache() {
     }
   } catch {
     // Directory doesn't exist yet
+  }
+  previewCacheIndex.clear();
+  if (previewCacheIndexSaveTimer) {
+    clearTimeout(previewCacheIndexSaveTimer);
+    previewCacheIndexSaveTimer = null;
   }
   return { removedCount, freedBytes };
 }
@@ -678,14 +823,15 @@ function registerLumiMediaProtocol() {
       }
 
       if (isThumbRoute && ALLOWED_RAW_EXTENSIONS.has(ext)) {
-        const cached = await readPreviewFromDiskCache(resolved);
+        const fpParam = parsed.searchParams.get('fp') || '';
+        const cached = await readPreviewFromDiskCache(resolved, fpParam);
         const res = cached || (await extractRawThumbnailFromDisk(resolved));
         if (!res.ok || !res.jpegBuffer) {
           writeMainLog('warn', 'raw', `lumi-media thumb failed [${ext.slice(1).toUpperCase()}] ${path.basename(resolved)}`, res.error || 'No displayable embedded JPEG');
           return new Response(res.error || 'No embedded JPEG preview', { status: 404 });
         }
         if (!cached) {
-          writePreviewToDiskCacheAsync(resolved, res);
+          writePreviewToDiskCacheAsync(resolved, res, fpParam);
         }
         return new Response(res.jpegBuffer, {
           status: 200,
@@ -1922,7 +2068,7 @@ ipcMain.handle('editors:launch', async (_event, payload) => {
 // ---------------------------------------------------------------------------
 // Bounded Main-Process RAW Embedded Thumbnail Extraction (Prevents OOM)
 // ---------------------------------------------------------------------------
-ipcMain.handle('raw:extractThumb', async (_event, filePath) => {
+ipcMain.handle('raw:extractThumb', async (_event, filePath, fileFingerprint) => {
   try {
     if (!isNonEmptyString(filePath)) {
       return { ok: false, error: 'Missing RAW file path' };
@@ -1932,7 +2078,8 @@ ipcMain.handle('raw:extractThumb', async (_event, filePath) => {
     if (!ALLOWED_RAW_EXTENSIONS.has(ext)) {
       return { ok: false, error: `Unsupported RAW extension: ${ext}` };
     }
-    const cached = await readPreviewFromDiskCache(resolved);
+    const fpStr = typeof fileFingerprint === 'string' ? fileFingerprint.trim() : '';
+    const cached = await readPreviewFromDiskCache(resolved, fpStr);
     if (cached) {
       return {
         ok: true,
@@ -1959,7 +2106,7 @@ ipcMain.handle('raw:extractThumb', async (_event, filePath) => {
         exif: res.exif || {},
       };
     }
-    writePreviewToDiskCacheAsync(resolved, res);
+    writePreviewToDiskCacheAsync(resolved, res, fpStr);
     return {
       ok: true,
       jpegBytes: new Uint8Array(res.jpegBuffer),
@@ -1976,6 +2123,43 @@ ipcMain.handle('raw:extractThumb', async (_event, filePath) => {
     const msg = err && err.message ? err.message : String(err);
     writeMainLog('error', 'raw', `raw:extractThumb failed for ${filePath}`, msg);
     return { ok: false, error: msg };
+  }
+});
+
+// Rebinds moved/renamed file paths to their existing fingerprint-keyed preview cache entries
+// without re-extracting thumbnails on Resync or folder relocation.
+ipcMain.handle('raw:rebindPreviewCache', async (_event, mappings) => {
+  try {
+    if (!Array.isArray(mappings) || mappings.length === 0) {
+      return { ok: true, reboundCount: 0 };
+    }
+    await ensurePreviewCacheIndexLoaded();
+    let reboundCount = 0;
+    for (const item of mappings) {
+      if (!item || typeof item !== 'object') continue;
+      const newCanon = normalizePreviewCacheCanonicalPath(item.newPath);
+      if (!newCanon) continue;
+      const oldCanon = normalizePreviewCacheCanonicalPath(item.oldPath);
+      const fpHash = buildPreviewCacheHashForFingerprint(item.fileFingerprint);
+      const existingHash = (oldCanon && previewCacheIndex.get(oldCanon)) || fpHash;
+      if (!existingHash) continue;
+      if (previewCacheIndex.get(newCanon) !== existingHash) {
+        previewCacheIndex.set(newCanon, existingHash);
+        reboundCount++;
+      }
+      if (oldCanon && oldCanon !== newCanon && previewCacheIndex.has(oldCanon)) {
+        previewCacheIndex.delete(oldCanon);
+      }
+    }
+    if (reboundCount > 0) {
+      schedulePreviewCacheIndexSave();
+      writeMainLog('info', 'preview', `Rebound ${reboundCount} preview cache entry(s) across moved path(s)`);
+    }
+    return { ok: true, reboundCount };
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    writeMainLog('warn', 'preview', 'raw:rebindPreviewCache failed', msg);
+    return { ok: false, reboundCount: 0, error: msg };
   }
 });
 
@@ -2006,6 +2190,8 @@ ipcMain.handle('raw:getFullResPreview', async (_event, filePath) => {
         height: 0,
         orientation: 1,
         orientationDegrees: 0,
+        embeddedHasExifOrientation: false,
+        bakedUpright: false,
         fileSize: stat.size,
         source: 'original-file',
       };
